@@ -68,6 +68,7 @@ public static class JsonPackLoader
 
         var prevDetect = db.ChangeTracker.AutoDetectChangesEnabled;
         db.ChangeTracker.AutoDetectChangesEnabled = false;
+        db.Database.SetCommandTimeout(180);
 
         try
         {
@@ -151,7 +152,7 @@ public static class JsonPackLoader
                                 db.Entry(existing).State = EntityState.Modified;
                                 updatedCount++;
 
-                                if (updatedCount % 1000 == 0)
+                                if (updatedCount % 400 == 0)
                                 {
                                     await db.SaveChangesAsync();
                                 }
