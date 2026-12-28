@@ -5,6 +5,7 @@
     background-color: #141518;
     color: #e5e7eb;
     font-family: "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
@@ -47,4 +48,282 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #434754;
+}
+
+/* ============================================================================
+   LIGHT MODE — Clean Studio Paper Grid (High-Contrast Accessible Theme)
+   Activated when <html data-theme="light">
+   ============================================================================ */
+
+html[data-theme="light"] body {
+  background-color: #f4f6fb;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .bg-study-grid {
+  background-color: #f4f6fb;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Canvas & Nested Dark Surfaces -> Clean Light Paper & Slate-50 */
+html[data-theme="light"] .bg-\[\#141518\] {
+  background-color: #f4f6fb !important;
+}
+html[data-theme="light"] .bg-\[\#141518\]\/85 {
+  background-color: rgba(244, 246, 251, 0.88) !important;
+}
+html[data-theme="light"] .bg-\[\#101218\],
+html[data-theme="light"] .bg-\[\#141519\],
+html[data-theme="light"] .bg-\[\#15161a\],
+html[data-theme="light"] .bg-\[\#16171b\],
+html[data-theme="light"] .bg-\[\#16181f\],
+html[data-theme="light"] .bg-\[\#161a24\],
+html[data-theme="light"] .bg-\[\#161a26\],
+html[data-theme="light"] .bg-\[\#17181c\],
+html[data-theme="light"] .bg-\[\#191a1f\],
+html[data-theme="light"] .bg-\[\#1a1b20\],
+html[data-theme="light"] .bg-slate-950\/90,
+html[data-theme="light"] .bg-slate-950\/70,
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] .bg-zinc-900,
+html[data-theme="light"] .bg-zinc-950 {
+  background-color: #f1f5f9 !important;
+}
+
+/* Card, Sidebar & Search Input Surfaces -> Pure Crisp White with Subtle Elevation */
+html[data-theme="light"] .bg-\[\#1c1d22\],
+html[data-theme="light"] .bg-\[\#1e1f24\],
+html[data-theme="light"] .bg-\[\#202126\],
+html[data-theme="light"] .bg-\[\#23252c\] {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Dark Gradient Cards (ExamCenter official card & StudyArena Flashcard) */
+html[data-theme="light"] .from-\[\#1c263b\] {
+  background-image: linear-gradient(to right, #eff6ff, #ffffff, #ffffff) !important;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+}
+html[data-theme="light"] .from-slate-900.to-indigo-950\/80 {
+  background-image: linear-gradient(to bottom right, #ffffff, #f8fafc, #eef2ff) !important;
+}
+
+/* Secondary / Button / Pill / Hover Surfaces */
+html[data-theme="light"] .bg-\[\#222634\],
+html[data-theme="light"] .bg-\[\#24262e\],
+html[data-theme="light"] .bg-\[\#25272e\],
+html[data-theme="light"] .bg-\[\#252730\],
+html[data-theme="light"] .bg-\[\#252833\],
+html[data-theme="light"] .bg-\[\#262830\],
+html[data-theme="light"] .bg-\[\#272931\],
+html[data-theme="light"] .bg-\[\#272a34\],
+html[data-theme="light"] .bg-\[\#282a32\],
+html[data-theme="light"] .bg-\[\#2a2c33\],
+html[data-theme="light"] .bg-\[\#2a2c34\],
+html[data-theme="light"] .bg-\[\#2a2c35\],
+html[data-theme="light"] .bg-\[\#2c2e36\],
+html[data-theme="light"] .bg-\[\#2f323b\],
+html[data-theme="light"] .bg-\[\#2f323d\],
+html[data-theme="light"] .bg-\[\#313440\],
+html[data-theme="light"] .bg-\[\#313545\],
+html[data-theme="light"] .bg-\[\#323540\],
+html[data-theme="light"] .bg-\[\#323542\],
+html[data-theme="light"] .bg-\[\#323644\],
+html[data-theme="light"] .bg-\[\#333642\],
+html[data-theme="light"] .bg-\[\#333745\],
+html[data-theme="light"] .bg-\[\#343742\],
+html[data-theme="light"] .bg-\[\#343744\],
+html[data-theme="light"] .bg-\[\#353844\],
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-zinc-800 {
+  background-color: #e8eef6 !important;
+}
+
+html[data-theme="light"] .hover\:bg-\[\#222634\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#252833\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#272a34\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#2a2c33\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#2a2c34\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#2f323b\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#2f323d\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#313440\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#323644\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#343742\]:hover,
+html[data-theme="light"] .hover\:bg-slate-700:hover {
+  background-color: #dde6f3 !important;
+}
+
+/* Accent Blue Tinted Pills & Active Nav */
+html[data-theme="light"] .bg-\[\#243451\],
+html[data-theme="light"] .bg-\[\#22304c\],
+html[data-theme="light"] .bg-\[\#182235\] {
+  background-color: #e8f0fe !important;
+}
+html[data-theme="light"] .hover\:bg-\[\#1f2e48\]:hover {
+  background-color: #dbe7fd !important;
+}
+
+/* Red / Hanzi Card Tint in Light Mode */
+html[data-theme="light"] .bg-red-950\/20 {
+  background-color: #fef2f2 !important;
+}
+
+/* Modal Backdrop slightly softer in Light Mode */
+html[data-theme="light"] .bg-black\/75 {
+  background-color: rgba(15, 23, 42, 0.48) !important;
+}
+
+/* Clean Hairline Borders */
+html[data-theme="light"] .border-\[\#22242b\],
+html[data-theme="light"] .border-\[\#2a2c34\],
+html[data-theme="light"] .border-\[\#2b2e3a\],
+html[data-theme="light"] .border-\[\#2c2e36\],
+html[data-theme="light"] .border-\[\#2c2f3b\],
+html[data-theme="light"] .border-\[\#2d2f37\],
+html[data-theme="light"] .border-\[\#2e3038\],
+html[data-theme="light"] .border-\[\#2e313b\],
+html[data-theme="light"] .border-\[\#2f323c\],
+html[data-theme="light"] .border-\[\#343744\],
+html[data-theme="light"] .border-\[\#3a3d48\],
+html[data-theme="light"] .border-\[\#3a3e49\],
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-800,
+html[data-theme="light"] .border-zinc-700,
+html[data-theme="light"] .border-zinc-800 {
+  border-color: #dbe2ec !important;
+}
+
+html[data-theme="light"] .border-\[\#3d5b8c\],
+html[data-theme="light"] .border-\[\#2d4470\],
+html[data-theme="light"] .border-\[\#4c72b8\] {
+  border-color: #93c5fd !important;
+}
+
+/* Crisp Text Contrast on Light Surfaces
+   Uses exact class exclusions so hover:bg-[#3b66f5] does NOT falsely keep text-white! */
+html[data-theme="light"] .text-white:not(.bg-\[\#3b66f5\]):not(.bg-\[\#4c75ff\]):not(.bg-\[\#4d76ff\]):not(.bg-blue-600):not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-emerald-500):not(.bg-rose-600):not(.bg-rose-500):not(.bg-red-600):not(.bg-red-600\/80):not(.bg-sky-600):not(.bg-violet-600):not(.bg-purple-600):not(.bg-amber-600):not(.from-indigo-600):not(.from-indigo-500):not(.from-orange-500):not([style*="background-color"]) {
+  color: #0f172a !important;
+}
+
+/* When hovering a secondary button that turns solid blue/colored on hover, text becomes crisp white */
+html[data-theme="light"] .hover\:bg-\[\#3b66f5\]:hover,
+html[data-theme="light"] .hover\:bg-emerald-600:hover,
+html[data-theme="light"] .hover\:bg-rose-600:hover,
+html[data-theme="light"] .hover\:bg-blue-600:hover {
+  color: #ffffff !important;
+}
+html[data-theme="light"] .hover\:text-white:hover:not(.hover\:bg-\[\#3b66f5\]):not(.hover\:bg-blue-600):not(.hover\:bg-emerald-600):not(.hover\:bg-rose-600) {
+  color: #0f172a !important;
+}
+
+/* Keep crisp white text inside solid primary/gradient buttons even if child span has text-white */
+html[data-theme="light"] .bg-\[\#3b66f5\] .text-white,
+html[data-theme="light"] .bg-emerald-600 .text-white,
+html[data-theme="light"] .bg-rose-600 .text-white,
+html[data-theme="light"] .bg-red-600 .text-white,
+html[data-theme="light"] .bg-indigo-600 .text-white,
+html[data-theme="light"] .bg-sky-600 .text-white,
+html[data-theme="light"] .from-indigo-600 .text-white,
+html[data-theme="light"] .from-indigo-500 .text-white,
+html[data-theme="light"] .from-orange-500 .text-white {
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] .text-zinc-100,
+html[data-theme="light"] .text-slate-100,
+html[data-theme="light"] .text-slate-200 {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .text-zinc-200,
+html[data-theme="light"] .text-slate-300 {
+  color: #1e293b !important;
+}
+html[data-theme="light"] .text-zinc-300 {
+  color: #334155 !important;
+}
+html[data-theme="light"] .text-zinc-400,
+html[data-theme="light"] .text-slate-400 {
+  color: #475569 !important;
+}
+html[data-theme="light"] .text-zinc-500 {
+  color: #64748b !important;
+}
+
+/* Accent Heading & Link Blues -> Deep High-Contrast Royal Blue */
+html[data-theme="light"] .text-\[\#7aa2f7\],
+html[data-theme="light"] .text-\[\#8ab4f8\],
+html[data-theme="light"] .text-\[\#93b8fa\] {
+  color: #1d4ed8 !important;
+}
+
+/* Status & Semantic Text Colors -> Accessible Light Mode Shades */
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #047857 !important;
+}
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400 {
+  color: #be123c !important;
+}
+html[data-theme="light"] .text-red-300,
+html[data-theme="light"] .text-red-400 {
+  color: #b91c1c !important;
+}
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-400 {
+  color: #b45309 !important;
+}
+html[data-theme="light"] .text-orange-300,
+html[data-theme="light"] .text-orange-400 {
+  color: #c2410c !important;
+}
+html[data-theme="light"] .text-cyan-300,
+html[data-theme="light"] .text-cyan-400 {
+  color: #0e7490 !important;
+}
+html[data-theme="light"] .text-sky-300,
+html[data-theme="light"] .text-sky-400 {
+  color: #0369a1 !important;
+}
+html[data-theme="light"] .text-blue-200,
+html[data-theme="light"] .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+html[data-theme="light"] .text-purple-200,
+html[data-theme="light"] .text-purple-300,
+html[data-theme="light"] .text-violet-200,
+html[data-theme="light"] .text-violet-300 {
+  color: #6d28d9 !important;
+}
+
+/* GitHub SVG icon fill in Light Mode */
+html[data-theme="light"] svg.fill-white {
+  fill: #0f172a !important;
+}
+
+/* Google login white button gets subtle border in Light Mode so it stands out cleanly */
+html[data-theme="light"] button.bg-white {
+  border: 1px solid #cbd5e1;
+}
+
+/* Input placeholders */
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #64748b;
 }

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api, setAuthToken } from "@/lib/api";
 import FlagIcon from "@/components/FlagIcon";
+import ThemeToggle from "@/components/ThemeToggle";
 import type { LanguageCode, OAuthProviderStatusDto, UserProfileDto } from "@/lib/types";
 
 interface Props {
@@ -753,6 +754,11 @@ export default function AuthModal({
         {/* ==================== SIGNED-IN ACCOUNT MANAGEMENT ==================== */}
         {isSignedIn && (
           <div className="space-y-4">
+            <div className="space-y-2 p-3.5 rounded-xl bg-[#15161a] border border-[#2a2c34]">
+              <div className="text-xs font-bold text-zinc-300">Giao diện hiển thị (Sáng / Tối)</div>
+              <ThemeToggle variant="segmented" />
+            </div>
+
             <form onSubmit={handleSaveProfile} className="space-y-3 p-3.5 rounded-xl bg-[#15161a] border border-[#2a2c34]">
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300">
                 <UserIcon className="w-3.5 h-3.5 text-[#7aa2f7]" /> Thông tin hồ sơ

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, PenTool, RotateCcw, CheckCircle2 } from "lucide-react";
+import { getActiveResolvedTheme, type ResolvedTheme } from "@/lib/theme";
 
 interface Props {
   word: string;
@@ -22,6 +23,17 @@ function SingleHanziBox({ char, autoAnimate }: SingleCharBoxProps) {
   const [mode, setMode] = useState<"idle" | "quiz" | "done">("idle");
   const [mistakes, setMistakes] = useState(0);
   const [fallback, setFallback] = useState(false);
+  const [theme, setTheme] = useState<ResolvedTheme>("dark");
+
+  useEffect(() => {
+    setTheme(getActiveResolvedTheme());
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ resolved: ResolvedTheme }>).detail;
+      if (detail?.resolved) setTheme(detail.resolved);
+    };
+    window.addEventListener("dvocab-theme-change", onChange);
+    return () => window.removeEventListener("dvocab-theme-change", onChange);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -36,6 +48,7 @@ function SingleHanziBox({ char, autoAnimate }: SingleCharBoxProps) {
         const HanziWriter = (await import("hanzi-writer")).default;
         if (!active || !containerRef.current) return;
 
+        const isLight = theme === "light";
         const writer = HanziWriter.create(containerRef.current, char, {
           width: 136,
           height: 136,
@@ -44,11 +57,11 @@ function SingleHanziBox({ char, autoAnimate }: SingleCharBoxProps) {
           showCharacter: true,
           strokeAnimationSpeed: 1.15,
           delayBetweenStrokes: 260,
-          strokeColor: "#f8fafc",
-          radicalColor: "#fb7185",
-          outlineColor: "#334155",
-          drawingColor: "#38bdf8",
-          highlightColor: "#fbbf24",
+          strokeColor: isLight ? "#0f172a" : "#f8fafc",
+          radicalColor: isLight ? "#e11d48" : "#fb7185",
+          outlineColor: isLight ? "#cbd5e1" : "#334155",
+          drawingColor: isLight ? "#0284c7" : "#38bdf8",
+          highlightColor: "#f59e0b",
           onLoadCharDataError: () => {
             if (active) setFallback(true);
           },
@@ -66,7 +79,7 @@ function SingleHanziBox({ char, autoAnimate }: SingleCharBoxProps) {
     return () => {
       active = false;
     };
-  }, [char, autoAnimate]);
+  }, [char, autoAnimate, theme]);
 
   function handleAnimate() {
     setMode("idle");

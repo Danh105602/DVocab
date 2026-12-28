@@ -15,13 +15,18 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('dvocab_theme')||'dark';var r=m==='system'?(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(m==='light'?'light':'dark');document.documentElement.dataset.theme=r;document.documentElement.dataset.themeMode=m;document.documentElement.style.colorScheme=r;}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={beVietnam.variable}>
+    <html lang="vi" className={beVietnam.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="antialiased min-h-screen bg-[#141518] text-zinc-100 selection:bg-blue-500/30">
         {children}
       </body>

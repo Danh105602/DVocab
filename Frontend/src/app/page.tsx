@@ -47,6 +47,7 @@ import GroupsHub from "@/components/GroupsHub";
 import StoreView from "@/components/StoreView";
 import CreateDeckModal from "@/components/CreateDeckModal";
 import AuthModal from "@/components/AuthModal";
+import ThemeToggle from "@/components/ThemeToggle";
 import {
   LANG_META,
   type LanguageCode,
@@ -429,8 +430,9 @@ export default function HomePage() {
           </nav>
         </div>
 
-        {/* Bottom Settings / Account */}
-        <div className="p-3 border-t border-[#2d2f37]">
+        {/* Bottom Theme Toggle & Settings / Account */}
+        <div className="p-3 border-t border-[#2d2f37] space-y-1">
+          <ThemeToggle variant="sidebar" collapsed={sidebarCollapsed} />
           <button
             type="button"
             onClick={() => {
@@ -528,8 +530,9 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Right Compact Status (Streak, Gems, Create Deck) */}
+          {/* Right Compact Status (Theme, Streak, Gems, Create Deck) */}
           <div className="flex items-center gap-2">
+            <ThemeToggle variant="compact" />
             {streak && (
               <button
                 type="button"
