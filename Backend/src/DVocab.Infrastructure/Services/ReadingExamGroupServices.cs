@@ -143,7 +143,7 @@ public class ReadingAndExamService : IReadingAndExamService
                 .ToListAsync();
         }
 
-        var exam = ExamCatalog.BuildExamFromPool(lang, level, pool, request.QuestionCount, isOfficialSeed: false);
+        var exam = ExamCatalog.BuildExamFromPool(lang, level, pool, request.QuestionCount);
         _db.Exams.Add(exam);
         await _db.SaveChangesAsync();
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using DVocab.Application.DTOs;
 using DVocab.Domain.Entities;
 using DVocab.Domain.Enums;
+using DVocab.Infrastructure.Persistence.SeedData.Exams;
 using Microsoft.EntityFrameworkCore;
 
 namespace DVocab.Infrastructure.Persistence.SeedData;
@@ -20,133 +21,105 @@ public static class ExamCatalog
     {
         return (lang.ToLowerInvariant(), level) switch
         {
-            ("en", "A1") => ("Cambridge A1", "Đề thi chuẩn CEFR A1 — Nền tảng giao tiếp", 12, 65, 80),
-            ("en", "A2") => ("Cambridge A2 Key", "Đề thi chuẩn CEFR A2 — Giao tiếp đời sống (KET)", 15, 65, 90),
-            ("en", "B1") => ("Cambridge B1 PET", "Đề thi chuẩn CEFR B1 — Trung cấp & Công sở", 15, 70, 100),
-            ("en", "B2") => ("IELTS 6.5 / FCE B2", "Đề thi chuẩn CEFR B2 — Luyện thi IELTS / FCE", 18, 70, 110),
-            ("en", "C1") => ("IELTS 8.0 / CAE C1", "Đề thi chuẩn CEFR C1 — Học thuật cao cấp", 20, 75, 130),
-            ("en", "C2") => ("Cambridge C2 CPE", "Đề thi chuẩn CEFR C2 — Thành thạo bản xứ", 20, 75, 150),
+            ("en", "A1") => ("Cambridge A1", "Đề luyện tập bổ sung chuẩn Cambridge A1", 12, 65, 85),
+            ("en", "A2") => ("Cambridge A2 KET", "Đề luyện tập bổ sung chuẩn Cambridge A2 Key", 15, 65, 95),
+            ("en", "B1") => ("Cambridge B1 PET", "Đề luyện tập bổ sung chuẩn Cambridge B1 PET", 15, 70, 105),
+            ("en", "B2") => ("IELTS 6.5 / FCE B2", "Đề luyện tập bổ sung chuẩn IELTS / FCE B2", 18, 70, 115),
+            ("en", "C1") => ("IELTS 8.0 / CAE C1", "Đề luyện tập bổ sung chuẩn IELTS / CAE C1", 20, 75, 135),
+            ("en", "C2") => ("Cambridge C2 CPE", "Đề luyện tập bổ sung chuẩn Cambridge C2 CPE", 20, 75, 150),
 
-            ("zh", "HSK 1") => ("HSK 1 Chuẩn", "Đề thi chuẩn HSK 1 — Sơ cấp I (150 từ)", 12, 60, 80),
-            ("zh", "HSK 2") => ("HSK 2 Chuẩn", "Đề thi chuẩn HSK 2 — Sơ cấp II", 15, 60, 90),
-            ("zh", "HSK 3") => ("HSK 3 Chuẩn", "Đề thi chuẩn HSK 3 — Trung cấp I", 15, 65, 100),
-            ("zh", "HSK 4") => ("HSK 4 Chuẩn", "Đề thi chuẩn HSK 4 — Trung cấp II", 18, 65, 115),
-            ("zh", "HSK 5") => ("HSK 5 Chuẩn", "Đề thi chuẩn HSK 5 — Cao cấp I", 20, 70, 130),
-            ("zh", "HSK 6") => ("HSK 6 Chuẩn", "Đề thi chuẩn HSK 6 — Cao cấp II & Thành ngữ", 20, 70, 150),
+            ("zh", "HSK 1") => ("HSK 1", "Đề luyện tập bổ sung chuẩn HSK 1", 12, 60, 85),
+            ("zh", "HSK 2") => ("HSK 2", "Đề luyện tập bổ sung chuẩn HSK 2", 15, 60, 95),
+            ("zh", "HSK 3") => ("HSK 3", "Đề luyện tập bổ sung chuẩn HSK 3", 15, 65, 105),
+            ("zh", "HSK 4") => ("HSK 4", "Đề luyện tập bổ sung chuẩn HSK 4", 18, 65, 120),
+            ("zh", "HSK 5") => ("HSK 5", "Đề luyện tập bổ sung chuẩn HSK 5", 20, 70, 135),
+            ("zh", "HSK 6") => ("HSK 6", "Đề luyện tập bổ sung chuẩn HSK 6", 20, 70, 150),
 
-            ("ko", "TOPIK 1") => ("TOPIK I · Cấp 1", "Đề thi chuẩn TOPIK 1 — Sơ cấp Nền tảng", 12, 60, 80),
-            ("ko", "TOPIK 2") => ("TOPIK I · Cấp 2", "Đề thi chuẩn TOPIK 2 — Sơ cấp Hoàn chỉnh", 15, 65, 90),
-            ("ko", "TOPIK 3") => ("TOPIK II · Cấp 3", "Đề thi chuẩn TOPIK 3 — Trung cấp I", 15, 65, 100),
-            ("ko", "TOPIK 4") => ("TOPIK II · Cấp 4", "Đề thi chuẩn TOPIK 4 — Trung cấp II & Công sở", 18, 70, 115),
-            ("ko", "TOPIK 5") => ("TOPIK II · Cấp 5", "Đề thi chuẩn TOPIK 5 — Cao cấp I", 20, 70, 130),
-            ("ko", "TOPIK 6") => ("TOPIK II · Cấp 6", "Đề thi chuẩn TOPIK 6 — Cao cấp II", 20, 75, 150),
+            ("ko", "TOPIK 1") => ("TOPIK I · Cấp 1", "Đề luyện tập bổ sung chuẩn TOPIK 1", 12, 60, 85),
+            ("ko", "TOPIK 2") => ("TOPIK I · Cấp 2", "Đề luyện tập bổ sung chuẩn TOPIK 2", 15, 65, 95),
+            ("ko", "TOPIK 3") => ("TOPIK II · Cấp 3", "Đề luyện tập bổ sung chuẩn TOPIK 3", 15, 65, 105),
+            ("ko", "TOPIK 4") => ("TOPIK II · Cấp 4", "Đề luyện tập bổ sung chuẩn TOPIK 4", 18, 70, 120),
+            ("ko", "TOPIK 5") => ("TOPIK II · Cấp 5", "Đề luyện tập bổ sung chuẩn TOPIK 5", 20, 70, 135),
+            ("ko", "TOPIK 6") => ("TOPIK II · Cấp 6", "Đề luyện tập bổ sung chuẩn TOPIK 6", 20, 75, 150),
 
-            ("de", "A1") => ("Goethe A1", "Đề thi chuẩn Goethe-Zertifikat A1 (Start Deutsch 1)", 12, 60, 80),
-            ("de", "A2") => ("Goethe A2", "Đề thi chuẩn Goethe-Zertifikat A2", 15, 65, 90),
-            ("de", "B1") => ("Goethe B1", "Đề thi chuẩn Goethe-Zertifikat B1", 15, 65, 105),
-            ("de", "B2") => ("Goethe B2", "Đề thi chuẩn Goethe-Zertifikat B2", 18, 70, 120),
-            ("de", "C1") => ("Goethe C1 / TestDaF", "Đề thi chuẩn Goethe-Zertifikat C1", 20, 70, 135),
-            ("de", "C2") => ("Goethe C2 GDS", "Đề thi chuẩn Goethe-Zertifikat C2", 20, 75, 150),
+            ("de", "A1") => ("Goethe A1", "Đề luyện tập bổ sung chuẩn Goethe A1", 12, 60, 85),
+            ("de", "A2") => ("Goethe A2", "Đề luyện tập bổ sung chuẩn Goethe A2", 15, 65, 95),
+            ("de", "B1") => ("Goethe B1", "Đề luyện tập bổ sung chuẩn Goethe B1", 15, 65, 110),
+            ("de", "B2") => ("Goethe B2", "Đề luyện tập bổ sung chuẩn Goethe B2", 18, 70, 125),
+            ("de", "C1") => ("Goethe C1", "Đề luyện tập bổ sung chuẩn Goethe C1", 20, 70, 140),
+            ("de", "C2") => ("Goethe C2", "Đề luyện tập bổ sung chuẩn Goethe C2", 20, 75, 155),
 
-            _ => ($"{lang.ToUpperInvariant()} {level}", $"Đề thi chuẩn {lang.ToUpperInvariant()} hạng {level}", 15, 70, 90)
+            _ => ($"{lang.ToUpperInvariant()} {level}", $"Đề luyện thi {lang.ToUpperInvariant()} {level}", 15, 70, 90)
         };
     }
 
     /// <summary>
-    /// Ensures every single (Language x 6 Levels = 24 official certification exams) exists in DB.
+    /// Replaces legacy/placeholder exams and guarantees all 24 Authentic International Certification Exams
+    /// (Cambridge/IELTS A1–C2, HSK 1–6, TOPIK 1–6, Goethe A1–C2) exist in SQL Server / PostgreSQL.
     /// </summary>
     public static async Task EnsureAllLevelExamsAsync(DVocabDbContext db)
     {
-        var tiers = new (string Lang, string[] Levels)[]
+        var canonical = new List<Exam>();
+        canonical.AddRange(EnglishExams.BuildAll());
+        canonical.AddRange(ChineseExams.BuildAll());
+        canonical.AddRange(KoreanExams.BuildAll());
+        canonical.AddRange(GermanExams.BuildAll());
+
+        var canonicalTitles = canonical.Select(e => e.Title).ToHashSet();
+
+        // Remove legacy non-international exams so the Exam Center contains strictly authentic international exams
+        var existing = await db.Exams.ToListAsync();
+        var legacy = existing.Where(e => !canonicalTitles.Contains(e.Title) && !e.ExamType.Contains("Practice")).ToList();
+        if (legacy.Count > 0)
         {
-            ("en", new[] { "A1", "A2", "B1", "B2", "C1", "C2" }),
-            ("zh", new[] { "HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6" }),
-            ("ko", new[] { "TOPIK 1", "TOPIK 2", "TOPIK 3", "TOPIK 4", "TOPIK 5", "TOPIK 6" }),
-            ("de", new[] { "A1", "A2", "B1", "B2", "C1", "C2" }),
-        };
-
-        var existingKeys = (await db.Exams
-            .AsNoTracking()
-            .Select(e => e.LanguageCode + "|" + e.LevelTag)
-            .ToListAsync())
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var officialDecks = await db.VocabularyDecks
-            .AsNoTracking()
-            .Where(d => d.Visibility == DeckVisibility.Official)
-            .ToListAsync();
-
-        var added = false;
-        foreach (var (lang, levels) in tiers)
-        {
-            foreach (var lv in levels)
-            {
-                if (existingKeys.Contains($"{lang}|{lv}")) continue;
-
-                var deck = officialDecks.FirstOrDefault(d =>
-                    d.LanguageCode.Equals(lang, StringComparison.OrdinalIgnoreCase) &&
-                    d.LevelTag.Equals(lv, StringComparison.OrdinalIgnoreCase));
-                if (deck is null) continue;
-
-                var pool = await db.VocabularyItems
-                    .AsNoTracking()
-                    .Where(v => v.DeckId == deck.Id && v.OrderIndex < 60)
-                    .OrderBy(v => v.OrderIndex)
-                    .Take(60)
-                    .ToListAsync();
-
-                if (pool.Count < 4) continue;
-
-                var exam = BuildExamFromPool(lang, lv, pool, questionCount: 10, isOfficialSeed: true);
-                db.Exams.Add(exam);
-                added = true;
-            }
+            db.Exams.RemoveRange(legacy);
+            await db.SaveChangesAsync();
         }
 
-        if (added)
+        var existingTitles = (await db.Exams.AsNoTracking().Select(e => e.Title).ToListAsync()).ToHashSet();
+        var toAdd = canonical.Where(e => !existingTitles.Contains(e.Title)).ToList();
+        if (toAdd.Count > 0)
         {
+            db.Exams.AddRange(toAdd);
             await db.SaveChangesAsync();
         }
     }
 
     /// <summary>
-    /// Builds a structured 4-skill standardized Mock Exam (Listening, Vocabulary, Reading, Writing)
-    /// from real VocabularyItems of a given Language & Proficiency Tier.
+    /// Builds an extra randomized practice exam for a specific Language & Level
+    /// mixing contextual listening, cloze reading, grammar (der/die/das, pinyin), and writing tasks.
     /// </summary>
     public static Exam BuildExamFromPool(
         string languageCode,
         string levelTag,
         List<VocabularyItem> pool,
-        int questionCount = 12,
-        bool isOfficialSeed = false)
+        int questionCount = 12)
     {
-        var (examType, certTitle, durationMin, passPct, xpReward) = GetCertSpec(languageCode, levelTag);
-        questionCount = Math.Clamp(questionCount, 6, Math.Min(25, pool.Count));
+        var (examType, _, _, passPct, _) = GetCertSpec(languageCode, levelTag);
+        questionCount = Math.Clamp(questionCount, 6, Math.Min(20, pool.Count));
 
         var rng = Random.Shared;
-        var shuffled = pool.OrderBy(_ => isOfficialSeed ? _.OrderIndex : rng.Next()).ToList();
-        var selected = shuffled.Take(questionCount).ToList();
+        // Prefer items that have real contextual example sentences!
+        var withExamples = pool.Where(p => !string.IsNullOrWhiteSpace(p.ExamplesJson) && p.ExamplesJson.Length > 10).OrderBy(_ => rng.Next()).ToList();
+        var others = pool.Where(p => string.IsNullOrWhiteSpace(p.ExamplesJson) || p.ExamplesJson.Length <= 10).OrderBy(_ => rng.Next()).ToList();
+        var selected = withExamples.Concat(others).Take(questionCount).ToList();
 
         var exam = new Exam
         {
             LanguageCode = languageCode.ToLowerInvariant(),
-            Title = isOfficialSeed
-                ? certTitle
-                : $"Đề luyện thi {examType} #{rng.Next(100, 999)} ({questionCount} câu)",
-            Description = $"Đề thi 4 kỹ năng chuẩn {examType}: Nghe hiểu · Từ vựng · Đọc hiểu ngữ cảnh · Ngữ pháp/Viết.",
+            Title = $"Đề luyện thêm chuẩn {examType} #{rng.Next(100, 999)} ({questionCount} câu)",
+            Description = $"Đề luyện tập bổ sung chuẩn {examType} (Nghe hiểu ngữ cảnh · Ngữ pháp/Từ vựng · Đọc điền từ · Viết).",
             LevelTag = levelTag,
-            ExamType = isOfficialSeed ? examType : $"{examType} Practice",
-            DurationMinutes = Math.Max(8, questionCount),
+            ExamType = $"{examType} · Practice",
+            DurationMinutes = Math.Max(10, questionCount),
             PassScorePercent = passPct,
-            XpReward = isOfficialSeed ? xpReward : Math.Max(60, questionCount * 7)
+            XpReward = Math.Max(70, questionCount * 7)
         };
 
-        // Split questions cleanly across 4 sections: Listening (25%), Vocabulary (35%), Reading (20%), Writing/Grammar (20%)
         int listenEnd = Math.Max(2, questionCount / 4);
         int vocabEnd = listenEnd + Math.Max(3, (int)Math.Round(questionCount * 0.35));
         int readEnd = Math.Min(questionCount - 1, vocabEnd + Math.Max(2, questionCount / 5));
 
-        int pointsPerQ = 10;
         for (int i = 0; i < selected.Count; i++)
         {
             var item = selected[i];
@@ -155,7 +128,6 @@ public static class ExamCatalog
                 .OrderBy(_ => rng.Next())
                 .Take(3)
                 .ToList();
-
             if (distractors.Count < 3) continue;
 
             var examples = SafeDeserialize<List<VocabExampleDto>>(item.ExamplesJson) ?? new();
@@ -163,134 +135,71 @@ public static class ExamCatalog
             var firstEx = examples.FirstOrDefault(e => !string.IsNullOrWhiteSpace(e.Sentence));
 
             ExamQuestion q;
-
             if (i < listenEnd)
             {
-                // SECTION 1: LISTENING (Nghe từ/câu và chọn nghĩa hoặc từ đúng)
-                var speakTarget = firstEx != null && i % 2 == 1 ? firstEx.Sentence : item.Word;
+                var speakTarget = firstEx != null ? firstEx.Sentence : item.Word;
                 var opts = distractors.Select(d => d.MeaningVi).Append(item.MeaningVi).OrderBy(_ => rng.Next()).ToList();
                 q = new ExamQuestion
                 {
-                    ExamId = exam.Id,
-                    OrderIndex = i,
-                    Section = ExamSkillSection.Listening,
+                    ExamId = exam.Id, OrderIndex = i, Section = ExamSkillSection.Listening,
                     AudioText = speakTarget,
-                    Prompt = firstEx != null && i % 2 == 1
-                        ? $"Nghe câu mẫu ({examType}) và chọn ý nghĩa tương ứng của từ khóa chính:"
-                        : $"Nghe phát âm ({examType}) và chọn nghĩa đúng của từ vừa nghe:",
-                    OptionsJson = J(opts),
-                    CorrectAnswer = item.MeaningVi,
-                    ExplanationVi = $"Âm thanh đọc: \"{speakTarget}\" — Từ \"{item.Word}\" ({item.Phonetic}) có nghĩa là: {item.MeaningVi}.",
-                    Points = pointsPerQ
+                    Prompt = $"[Nghe hiểu · {examType}] Nghe đoạn audio và chọn nội dung / nghĩa tương ứng:",
+                    OptionsJson = J(opts), CorrectAnswer = item.MeaningVi,
+                    ExplanationVi = $"Nội dung nghe: \"{speakTarget}\" — Từ khóa \"{item.Word}\" ({item.Phonetic}): {item.MeaningVi}.",
+                    Points = 10
                 };
             }
             else if (i < vocabEnd)
             {
-                // SECTION 2: VOCABULARY (with language-specific exam format!)
                 if (languageCode == "de" && meta.Article is "der" or "die" or "das")
                 {
-                    var bareNoun = item.Word.StartsWith(meta.Article + " ", StringComparison.OrdinalIgnoreCase)
-                        ? item.Word[(meta.Article.Length + 1)..]
-                        : item.Word;
-                    var opts = new List<string> { "der", "die", "das", "die (Plural)" };
+                    var bare = item.Word.StartsWith(meta.Article + " ", StringComparison.OrdinalIgnoreCase)
+                        ? item.Word[(meta.Article.Length + 1)..] : item.Word;
                     q = new ExamQuestion
                     {
-                        ExamId = exam.Id,
-                        OrderIndex = i,
-                        Section = ExamSkillSection.Vocabulary,
-                        Prompt = $"Chọn mạo từ giống (Artikel) đúng cho danh từ tiếng Đức: \"___ {bareNoun}\" ({item.MeaningVi})",
-                        OptionsJson = J(opts),
+                        ExamId = exam.Id, OrderIndex = i, Section = ExamSkillSection.Vocabulary,
+                        Prompt = $"[Grammatik · {examType}] Chọn mạo từ đúng (Nominativ): \"___ {bare}\" ({item.MeaningVi})",
+                        OptionsJson = J(new[] { "der", "die", "das", "die (Plural)" }),
                         CorrectAnswer = meta.Article,
-                        ExplanationVi = $"Danh từ chuẩn là \"{item.Word}\" ({item.PartOfSpeech})" + (meta.Plural != null ? $", số nhiều: {meta.Plural}." : "."),
-                        Points = pointsPerQ
+                        ExplanationVi = $"Giống chuẩn là \"{item.Word}\" ({item.PartOfSpeech}).",
+                        Points = 10
                     };
                 }
-                else if (languageCode == "zh" && !string.IsNullOrWhiteSpace(item.Phonetic) && i % 2 == 0)
+                else if (languageCode == "zh" && !string.IsNullOrWhiteSpace(item.Phonetic))
                 {
-                    var pinOpts = distractors
-                        .Where(d => !string.IsNullOrWhiteSpace(d.Phonetic))
-                        .Select(d => d.Phonetic)
-                        .Distinct()
-                        .Take(3)
-                        .Append(item.Phonetic)
-                        .OrderBy(_ => rng.Next())
-                        .ToList();
-                    if (pinOpts.Count == 4)
-                    {
-                        q = new ExamQuestion
+                    var pinOpts = distractors.Where(d => !string.IsNullOrWhiteSpace(d.Phonetic)).Select(d => d.Phonetic).Distinct().Take(3).Append(item.Phonetic).OrderBy(_ => rng.Next()).ToList();
+                    q = pinOpts.Count == 4
+                        ? new ExamQuestion
                         {
-                            ExamId = exam.Id,
-                            OrderIndex = i,
-                            Section = ExamSkillSection.Vocabulary,
-                            Prompt = $"Chọn phiên âm Pinyin chính xác của chữ Hán \"{item.Word}\" ({item.MeaningVi}):",
-                            OptionsJson = J(pinOpts),
-                            CorrectAnswer = item.Phonetic,
-                            ExplanationVi = $"\"{item.Word}\" đọc là {item.Phonetic}" + (meta.HanViet != null ? $" (Hán Việt: {meta.HanViet})." : "."),
-                            Points = pointsPerQ
-                        };
-                    }
-                    else
-                    {
-                        q = BuildMeaningQuestion(exam.Id, i, item, distractors, pointsPerQ, rng);
-                    }
+                            ExamId = exam.Id, OrderIndex = i, Section = ExamSkillSection.Vocabulary,
+                            Prompt = $"[词汇 · {examType}] Chọn Pinyin chuẩn của chữ Hán \"{item.Word}\" ({item.MeaningVi}):",
+                            OptionsJson = J(pinOpts), CorrectAnswer = item.Phonetic,
+                            ExplanationVi = $"\"{item.Word}\" đọc là {item.Phonetic} ({item.MeaningVi}).",
+                            Points = 10
+                        }
+                        : BuildClozeQuestion(exam.Id, i, examType, item, firstEx, distractors, rng);
                 }
                 else
                 {
-                    q = BuildMeaningQuestion(exam.Id, i, item, distractors, pointsPerQ, rng);
+                    q = BuildClozeQuestion(exam.Id, i, examType, item, firstEx, distractors, rng);
                 }
             }
             else if (i < readEnd)
             {
-                // SECTION 3: READING IN CONTEXT (Điền từ / Đọc hiểu câu ví dụ)
-                if (firstEx != null && firstEx.Sentence.Contains(item.Word, StringComparison.OrdinalIgnoreCase))
-                {
-                    var blanked = firstEx.Sentence.Replace(item.Word, "______", StringComparison.OrdinalIgnoreCase);
-                    var wordOpts = distractors.Select(d => d.Word).Append(item.Word).OrderBy(_ => rng.Next()).ToList();
-                    q = new ExamQuestion
-                    {
-                        ExamId = exam.Id,
-                        OrderIndex = i,
-                        Section = ExamSkillSection.Reading,
-                        PassageExcerpt = blanked,
-                        Prompt = $"Đọc câu ngữ cảnh trên và chọn từ đúng điền vào chỗ trống (Gợi ý: {item.MeaningVi}):",
-                        OptionsJson = J(wordOpts),
-                        CorrectAnswer = item.Word,
-                        ExplanationVi = $"Câu hoàn chỉnh: \"{firstEx.Sentence}\"" + (!string.IsNullOrWhiteSpace(firstEx.TranslationVi) ? $" — Dịch: {firstEx.TranslationVi}" : ""),
-                        Points = pointsPerQ
-                    };
-                }
-                else
-                {
-                    var opts = distractors.Select(d => d.MeaningVi).Append(item.MeaningVi).OrderBy(_ => rng.Next()).ToList();
-                    q = new ExamQuestion
-                    {
-                        ExamId = exam.Id,
-                        OrderIndex = i,
-                        Section = ExamSkillSection.Reading,
-                        PassageExcerpt = firstEx?.Sentence ?? $"{item.Word} ({item.Phonetic})",
-                        Prompt = $"Trong câu/cụm trên, từ \"{item.Word}\" mang nghĩa nào sau đây?",
-                        OptionsJson = J(opts),
-                        CorrectAnswer = item.MeaningVi,
-                        ExplanationVi = $"\"{item.Word}\" ({item.Phonetic}) = {item.MeaningVi}.",
-                        Points = pointsPerQ
-                    };
-                }
+                q = BuildClozeQuestion(exam.Id, i, examType, item, firstEx, distractors, rng);
+                q.Section = ExamSkillSection.Reading;
             }
             else
             {
-                // SECTION 4: WRITING / REVERSE RECOGNITION (Chọn đúng cách viết ngoại ngữ từ nghĩa)
                 var wordOpts = distractors.Select(d => d.Word).Append(item.Word).OrderBy(_ => rng.Next()).ToList();
-                var hint = !string.IsNullOrWhiteSpace(item.Phonetic) ? $" [{item.Phonetic}]" : "";
+                var hint = !string.IsNullOrWhiteSpace(item.Phonetic) ? $" ({item.Phonetic})" : "";
                 q = new ExamQuestion
                 {
-                    ExamId = exam.Id,
-                    OrderIndex = i,
-                    Section = ExamSkillSection.Writing,
-                    Prompt = $"Chọn đúng cách viết của từ có nghĩa: \"{item.MeaningVi}\"{hint}",
-                    OptionsJson = J(wordOpts),
-                    CorrectAnswer = item.Word,
-                    ExplanationVi = $"Cách viết đúng là \"{item.Word}\" ({item.PartOfSpeech}) — {item.MeaningVi}.",
-                    Points = pointsPerQ
+                    ExamId = exam.Id, OrderIndex = i, Section = ExamSkillSection.Writing,
+                    Prompt = $"[Viết / Chính tả · {examType}] Chọn cách viết chuẩn xác cho nghĩa: \"{item.MeaningVi}\"{hint}",
+                    OptionsJson = J(wordOpts), CorrectAnswer = item.Word,
+                    ExplanationVi = $"Cách viết chuẩn: \"{item.Word}\" ({item.PartOfSpeech}) — {item.MeaningVi}.",
+                    Points = 10
                 };
             }
 
@@ -300,21 +209,33 @@ public static class ExamCatalog
         return exam;
     }
 
-    private static ExamQuestion BuildMeaningQuestion(
-        Guid examId, int index, VocabularyItem item, List<VocabularyItem> distractors, int points, Random rng)
+    private static ExamQuestion BuildClozeQuestion(
+        Guid examId, int idx, string examType, VocabularyItem item, VocabExampleDto? ex, List<VocabularyItem> distractors, Random rng)
     {
+        if (ex != null && ex.Sentence.Contains(item.Word, StringComparison.OrdinalIgnoreCase))
+        {
+            var blanked = ex.Sentence.Replace(item.Word, "______", StringComparison.OrdinalIgnoreCase);
+            var wordOpts = distractors.Select(d => d.Word).Append(item.Word).OrderBy(_ => rng.Next()).ToList();
+            return new ExamQuestion
+            {
+                ExamId = examId, OrderIndex = idx, Section = ExamSkillSection.Vocabulary,
+                PassageExcerpt = blanked,
+                Prompt = $"[Điền từ ngữ cảnh · {examType}] Chọn từ phù hợp điền vào chỗ trống (Nghĩa: {item.MeaningVi}):",
+                OptionsJson = J(wordOpts), CorrectAnswer = item.Word,
+                ExplanationVi = $"Câu chuẩn: \"{ex.Sentence}\"" + (!string.IsNullOrWhiteSpace(ex.TranslationVi) ? $" ({ex.TranslationVi})" : ""),
+                Points = 10
+            };
+        }
+
         var opts = distractors.Select(d => d.MeaningVi).Append(item.MeaningVi).OrderBy(_ => rng.Next()).ToList();
-        var phon = !string.IsNullOrWhiteSpace(item.Phonetic) ? $" ({item.Phonetic})" : "";
         return new ExamQuestion
         {
-            ExamId = examId,
-            OrderIndex = index,
-            Section = ExamSkillSection.Vocabulary,
-            Prompt = $"Từ \"{item.Word}\"{phon} có nghĩa là gì?",
-            OptionsJson = J(opts),
-            CorrectAnswer = item.MeaningVi,
-            ExplanationVi = $"\"{item.Word}\"{phon} ({item.PartOfSpeech}) nghĩa là: {item.MeaningVi}.",
-            Points = points
+            ExamId = examId, OrderIndex = idx, Section = ExamSkillSection.Vocabulary,
+            PassageExcerpt = ex?.Sentence,
+            Prompt = $"[Ngữ cảnh · {examType}] Trong trình độ {item.LevelTag}, từ \"{item.Word}\" ({item.Phonetic}) biểu đạt ý nghĩa nào?",
+            OptionsJson = J(opts), CorrectAnswer = item.MeaningVi,
+            ExplanationVi = $"\"{item.Word}\" ({item.Phonetic}) — {item.MeaningVi}.",
+            Points = 10
         };
     }
 

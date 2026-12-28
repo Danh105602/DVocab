@@ -211,12 +211,7 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        // 5. Seed Official Mock Exams (including full 24 exams across 4 languages x 6 levels!)
-        if (!await db.Exams.AnyAsync())
-        {
-            db.Exams.AddRange(CreateMockExams());
-            await db.SaveChangesAsync();
-        }
+        // 5. Seed all 24 Authentic International Certification Exams (Cambridge/IELTS A1–C2, HSK 1–6, TOPIK 1–6, Goethe A1–C2)
         await ExamCatalog.EnsureAllLevelExamsAsync(db);
 
         // 6. Seed Study Groups if missing
@@ -421,63 +416,6 @@ public static class DbSeeder
                 new ReadingQuestionDto { Id = "de-q2", Question = "Wie hat die Lehrerin die Grammatikregeln erklärt?", Options = new() { "Sehr kompliziert", "Gar nicht", "Sehr klar", "Zu schnell" }, CorrectIndex = 2, ExplanationVi = "Câu 2: 'meine Lehrerin konnte jede Grammatikregel sehr klar erklären'." }
             }),
             EstimatedMinutes = 5, XpReward = 45
-        }
-    };
-
-    private static List<Exam> CreateMockExams() => new()
-    {
-        new Exam
-        {
-            LanguageCode = "en", Title = "IELTS Mini Mock Test — Academic Core",
-            Description = "Đề thi tổng hợp 4 phần: Từ vựng học thuật, Nghe hiểu, Đọc hiểu và Chọn câu chuẩn ngữ pháp.",
-            LevelTag = "B2–C1", ExamType = "IELTS Mini", DurationMinutes = 10, PassScorePercent = 70, XpReward = 90,
-            Questions = new List<ExamQuestion>
-            {
-                new() { OrderIndex = 0, Section = ExamSkillSection.Vocabulary, Prompt = "Which word best means 'able to recover quickly from difficulties'?", OptionsJson = J(new[] { "Fragile", "Resilient", "Ubiquitous", "Hesitant" }), CorrectAnswer = "Resilient", ExplanationVi = "'Resilient' mang nghĩa kiên cường, phục hồi nhanh sau khó khăn.", Points = 20 },
-                new() { OrderIndex = 1, Section = ExamSkillSection.Vocabulary, Prompt = "Choose the best collocation: 'Planting trees can help ___ climate change risks.'", OptionsJson = J(new[] { "mitigate", "articulate", "collaborate", "hesitate" }), CorrectAnswer = "mitigate", ExplanationVi = "'Mitigate risks' là collocation chuẩn mang nghĩa giảm nhẹ rủi ro.", Points = 20 },
-                new() { OrderIndex = 2, Section = ExamSkillSection.Listening, Prompt = "Nghe đoạn âm thanh và chọn mục tiêu chính của nhóm dự án:", AudioText = "Our biggest milestone this quarter is to streamline the mobile onboarding workflow before Friday.", OptionsJson = J(new[] { "Hire new interns", "Streamline the mobile onboarding workflow", "Cancel the Friday meeting", "Move to a new office" }), CorrectAnswer = "Streamline the mobile onboarding workflow", ExplanationVi = "Câu nghe: 'Our biggest milestone... is to streamline the mobile onboarding workflow'.", Points = 20 },
-                new() { OrderIndex = 3, Section = ExamSkillSection.Reading, PassageExcerpt = "Remote work acted as a catalyst for digital transformation across traditional industries.", Prompt = "In this sentence, 'catalyst' is closest in meaning to:", OptionsJson = J(new[] { "An obstacle", "A trigger for rapid change", "A financial loss", "A strict regulation" }), CorrectAnswer = "A trigger for rapid change", ExplanationVi = "'Catalyst' nghĩa là chất xúc tác / nhân tố thúc đẩy sự thay đổi nhanh.", Points = 20 },
-                new() { OrderIndex = 4, Section = ExamSkillSection.Writing, Prompt = "Chọn câu viết đúng ngữ pháp và tự nhiên nhất:", OptionsJson = J(new[] { "She is a articulate speaker who inspire everyone.", "She is an articulate speaker who inspires everyone.", "She are articulate speaker inspiring everyone.", "She is an articulate speak who inspires everyone." }), CorrectAnswer = "She is an articulate speaker who inspires everyone.", ExplanationVi = "Trước nguyên âm 'a' dùng mạo từ 'an', và động từ chia ngôi thứ 3 số ít 'inspires'.", Points = 20 }
-            }
-        },
-        new Exam
-        {
-            LanguageCode = "ko", Title = "TOPIK I–II Mini Mock Test",
-            Description = "Kiểm tra từ vựng Hán-Hàn, nghe hội thoại thực tế và chọn kính ngữ phù hợp.",
-            LevelTag = "TOPIK 2", ExamType = "TOPIK Mock", DurationMinutes = 10, PassScorePercent = 70, XpReward = 90,
-            Questions = new List<ExamQuestion>
-            {
-                new() { OrderIndex = 0, Section = ExamSkillSection.Vocabulary, Prompt = "Từ '약속하다' (約束) có nghĩa tiếng Việt là gì?", OptionsJson = J(new[] { "Chuẩn bị", "Hứa hẹn / Hẹn gặp", "Đề xuất", "Hiểu bài" }), CorrectAnswer = "Hứa hẹn / Hẹn gặp", ExplanationVi = "약속하다 (Ước Thúc) mang nghĩa hứa hẹn hoặc hẹn gặp.", Points = 25 },
-                new() { OrderIndex = 1, Section = ExamSkillSection.Listening, Prompt = "Nghe câu tiếng Hàn và chọn nơi người nói sẽ đến:", AudioText = "내일 오후에 친구와 분위기 좋은 카페에서 만나기로 약속했어요.", OptionsJson = J(new[] { "Thư viện (도서관)", "Quán cà phê (카페)", "Bệnh viện (병원)", "Sân bay (공항)" }), CorrectAnswer = "Quán cà phê (카페)", ExplanationVi = "Trong câu có cụm '분위기 좋은 카페에서 만나기로 약속했어요' (hẹn gặp ở quán cà phê).", Points = 25 },
-                new() { OrderIndex = 2, Section = ExamSkillSection.Reading, PassageExcerpt = "한국어를 잘하기 위해 매일 열심히 노력해요.", Prompt = "Người nói làm gì mỗi ngày?", OptionsJson = J(new[] { "Chơi game", "Nỗ lực học tiếng Hàn", "Đi du lịch", "Ngủ trưa" }), CorrectAnswer = "Nỗ lực học tiếng Hàn", ExplanationVi = "'열심히 노력해요' = nỗ lực chăm chỉ.", Points = 25 },
-                new() { OrderIndex = 3, Section = ExamSkillSection.Writing, Prompt = "Đuôi câu lịch sự thân mật (해요체) đúng của '준비하다' là:", OptionsJson = J(new[] { "준비해요", "준비하요", "준비어요", "준비아요" }), CorrectAnswer = "준비해요", ExplanationVi = "Động từ kết thúc bằng 하다 luôn chia 해요체 thành 해요 → 준비해요.", Points = 25 }
-            }
-        },
-        new Exam
-        {
-            LanguageCode = "zh", Title = "HSK 3–4 Tổng hợp chuẩn định dạng",
-            Description = "Kiểm tra nhận diện Hán tự, Pinyin, lượng từ, nghe câu và đọc hiểu HSK.",
-            LevelTag = "HSK 3–4", ExamType = "HSK Mock", DurationMinutes = 10, PassScorePercent = 70, XpReward = 90,
-            Questions = new List<ExamQuestion>
-            {
-                new() { OrderIndex = 0, Section = ExamSkillSection.Vocabulary, Prompt = "Pinyin đúng của từ '坚持' (Kiên trì) là gì?", OptionsJson = J(new[] { "jiānchí", "jiāoliú", "juédìng", "jīngyàn" }), CorrectAnswer = "jiānchí", ExplanationVi = "坚持 đọc là jiānchí (thanh 1 - thanh 2), nghĩa là Kiên trì.", Points = 25 },
-                new() { OrderIndex = 1, Section = ExamSkillSection.Vocabulary, Prompt = "Chọn lượng từ đúng cho câu: '请给我一___冰咖啡。'", OptionsJson = J(new[] { "本 (běn)", "杯 (bēi)", "条 (tiáo)", "张 (zhāng)" }), CorrectAnswer = "杯 (bēi)", ExplanationVi = "杯 (bēi) là lượng từ cho cốc/ly đồ uống (cà phê, trà, nước).", Points = 25 },
-                new() { OrderIndex = 2, Section = ExamSkillSection.Listening, Prompt = "Nghe câu tiếng Trung và chọn ý đúng:", AudioText = "只要每天坚持练习，你一定会成功。", OptionsJson = J(new[] { "Chỉ cần kiên trì luyện tập mỗi ngày, bạn nhất định sẽ thành công.", "Hôm nay trời mưa nên tôi ở nhà.", "Tôi thích uống cà phê ở thư viện.", "Cuối tuần tôi không có thời gian." }), CorrectAnswer = "Chỉ cần kiên trì luyện tập mỗi ngày, bạn nhất định sẽ thành công.", ExplanationVi = "只要...就/一定... (Chỉ cần... nhất định sẽ...).", Points = 25 },
-                new() { OrderIndex = 3, Section = ExamSkillSection.Reading, PassageExcerpt = "手机支付在中国非常方便。", Prompt = "Từ '方便' trong câu trên có nghĩa là gì?", OptionsJson = J(new[] { "Đắt đỏ", "Thuận tiện", "Nguy hiểm", "Chậm chạp" }), CorrectAnswer = "Thuận tiện", ExplanationVi = "方便 (fāngbiàn - Phương tiện) nghĩa là thuận tiện, tiện lợi.", Points = 25 }
-            }
-        },
-        new Exam
-        {
-            LanguageCode = "de", Title = "Goethe-Zertifikat A2–B1 Mini Mock",
-            Description = "Kiểm tra mạo từ Der/Die/Das, chia thì Perfekt, nghe hiểu và đọc hiểu tiếng Đức.",
-            LevelTag = "A2–B1", ExamType = "Goethe Mock", DurationMinutes = 10, PassScorePercent = 70, XpReward = 90,
-            Questions = new List<ExamQuestion>
-            {
-                new() { OrderIndex = 0, Section = ExamSkillSection.Vocabulary, Prompt = "Chọn mạo từ đúng cho danh từ '___ Entscheidung' (Sự quyết định):", OptionsJson = J(new[] { "der", "die", "das", "den" }), CorrectAnswer = "die", ExplanationVi = "Mọi danh từ tiếng Đức kết thúc bằng -ung luôn là giống cái (die).", Points = 25 },
-                new() { OrderIndex = 1, Section = ExamSkillSection.Vocabulary, Prompt = "Dạng Perfekt đúng của động từ 'verstehen' là:", OptionsJson = J(new[] { "hat geverstanden", "hat verstanden", "ist verstanden", "hat verstehte" }), CorrectAnswer = "hat verstanden", ExplanationVi = "Động từ có tiền tố không tách ver- không thêm 'ge-' ở Partizip II → hat verstanden.", Points = 25 },
-                new() { OrderIndex = 2, Section = ExamSkillSection.Listening, Prompt = "Nghe câu tiếng Đức và chọn ý nghĩa chính xác:", AudioText = "Ich wünsche dir viel Erfolg bei der Goethe-Prüfung!", OptionsJson = J(new[] { "Chúc bạn nhiều thành công trong kỳ thi Goethe!", "Tàu khởi hành lúc 8 giờ sáng.", "Cho tôi xin hóa đơn thanh toán.", "Tôi sống ở trung tâm Berlin." }), CorrectAnswer = "Chúc bạn nhiều thành công trong kỳ thi Goethe!", ExplanationVi = "'Viel Erfolg bei der Prüfung!' = Chúc nhiều thành công trong kỳ thi!", Points = 25 },
-                new() { OrderIndex = 3, Section = ExamSkillSection.Reading, PassageExcerpt = "Die Reise nach München war ein unvergessliches Erlebnis.", Prompt = "Từ 'das Erlebnis' có nghĩa là gì?", OptionsJson = J(new[] { "Nhà ga", "Hóa đơn", "Trải nghiệm", "Quyết định" }), CorrectAnswer = "Trải nghiệm", ExplanationVi = "das Erlebnis (Pl. die Erlebnisse) mang nghĩa trải nghiệm.", Points = 25 }
-            }
         }
     };
 }

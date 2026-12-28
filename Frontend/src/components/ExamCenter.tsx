@@ -762,20 +762,78 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
           </div>
         </div>
 
-        {/* Highlight Card: Generate Fresh Unlimited Mock Exam */}
-        <div className="p-5 rounded-xl bg-gradient-to-r from-[#1e2638] via-[#1e1f24] to-[#1e1f24] border border-[#3d5b8c] flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-[#3b66f5]/25 text-[#8ab4f8] text-[11px] font-bold">
-                Sinh đề thông minh từ kho &gt;5.000 từ
-              </span>
-              <span className="text-xs text-zinc-400">Nghe · Từ vựng · Đọc hiểu · Viết</span>
-            </div>
-            <h3 className="text-base font-bold text-white">
-              Tạo đề thi thử mới chuẩn {currentLevelInfo.cert} ({selectedLevel})
+        {/* Official International Certification Exams FIRST */}
+        <div className="grid grid-cols-1 gap-3.5">
+          {levelExams
+            .slice()
+            .sort((a, b) => (a.examType.includes("Quốc tế") || a.examType.includes("NIIED") ? -1 : b.examType.includes("Quốc tế") ? 1 : 0))
+            .map((exam) => {
+              const isOfficialIntl = !exam.examType.includes("Practice");
+              return (
+                <div
+                  key={exam.id}
+                  className={`rounded-xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                    isOfficialIntl
+                      ? "border-[#4c72b8] bg-gradient-to-r from-[#1c263b] via-[#1e1f24] to-[#1e1f24]"
+                      : "border-[#2c2e36] bg-[#1e1f24] hover:border-[#4b6cb7]"
+                  }`}
+                >
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isOfficialIntl && (
+                        <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-bold">
+                          🏆 Đề Chuẩn Quốc Tế
+                        </span>
+                      )}
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-xs font-bold">
+                        {exam.examType}
+                      </span>
+                      {exam.bestScorePercent != null && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            exam.bestScorePercent >= exam.passScorePercent
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          Cao nhất: {exam.bestScorePercent}%
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-bold text-white text-base">{exam.title}</h3>
+                    <p className="text-xs text-zinc-400">{exam.description}</p>
+                    <div className="flex flex-wrap gap-3 text-xs text-zinc-300 pt-0.5">
+                      <span>⏱ {exam.durationMinutes} phút</span>
+                      <span>📝 {exam.questionCount} câu chuẩn 4 kỹ năng</span>
+                      <span>🎯 Điểm đạt ≥ {exam.passScorePercent}%</span>
+                      <span className="text-amber-300 font-semibold">⚡ +{exam.xpReward} XP</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => startExam(exam.id)}
+                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-white text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+                      isOfficialIntl
+                        ? "bg-[#3b66f5] hover:bg-[#4d76ff] shadow-md"
+                        : "bg-[#272a34] hover:bg-[#3b66f5]"
+                    }`}
+                  >
+                    <Play className="w-4 h-4" /> Vào phòng thi chuẩn
+                  </button>
+                </div>
+              );
+            })}
+        </div>
+
+        {/* Extra Unlimited Practice Exam Generator */}
+        <div className="p-4 rounded-xl bg-[#1a1b20] border border-[#2c2e36] flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-bold text-zinc-200">
+              🎲 Muốn ôn thêm? Tạo đề luyện tập ngẫu nhiên chuẩn {currentLevelInfo.cert}
             </h3>
             <p className="text-xs text-zinc-400">
-              Mỗi lần bấm sinh một bộ câu hỏi hoàn toàn mới đúng trình độ {selectedLevel} để bạn ôn luyện không giới hạn trước kỳ thi thật.
+              Rút thêm câu hỏi ngữ cảnh, điền từ, nghe hiểu &amp; ngữ pháp từ kho &gt;5.000 từ hạng {selectedLevel}.
             </p>
           </div>
 
@@ -783,68 +841,22 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
             <select
               value={genCount}
               onChange={(e) => setGenCount(Number(e.target.value))}
-              className="px-3 py-2.5 rounded-xl bg-[#15161a] border border-[#343844] text-xs font-semibold text-zinc-100"
+              className="px-3 py-2 rounded-lg bg-[#15161a] border border-[#343844] text-xs font-semibold text-zinc-100"
             >
-              <option value={10}>Đề nhanh · 10 câu (10p)</option>
-              <option value={12}>Đề chuẩn · 12 câu (12p)</option>
-              <option value={16}>Đề đầy đủ · 16 câu (16p)</option>
-              <option value={20}>Đề nâng cao · 20 câu (20p)</option>
+              <option value={10}>10 câu (10p)</option>
+              <option value={12}>12 câu (12p)</option>
+              <option value={16}>16 câu (16p)</option>
             </select>
             <button
               type="button"
               disabled={generating}
               onClick={handleGenerateExam}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4d76ff] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#272a34] hover:bg-[#3b66f5] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
-              <Shuffle className="w-4 h-4" />
-              {generating ? "Đang tạo đề..." : `Thi đề mới ${selectedLevel}`}
+              <Shuffle className="w-3.5 h-3.5" />
+              {generating ? "Đang tạo..." : `Sinh đề thêm ${selectedLevel}`}
             </button>
           </div>
-        </div>
-
-        {/* Official & Saved Level Exams */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {levelExams.map((exam) => (
-            <div
-              key={exam.id}
-              className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] hover:border-[#4b6cb7] p-5 flex flex-col justify-between gap-4 transition-colors"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-xs font-bold">
-                    {exam.examType} · {exam.levelTag}
-                  </span>
-                  {exam.bestScorePercent != null && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        exam.bestScorePercent >= exam.passScorePercent
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "bg-amber-500/20 text-amber-300"
-                      }`}
-                    >
-                      Cao nhất: {exam.bestScorePercent}%
-                    </span>
-                  )}
-                </div>
-                <h3 className="font-bold text-white text-base">{exam.title}</h3>
-                <p className="text-xs text-zinc-400">{exam.description}</p>
-                <div className="flex flex-wrap gap-3 text-xs text-zinc-300 pt-1">
-                  <span>⏱ {exam.durationMinutes} phút</span>
-                  <span>📝 {exam.questionCount} câu</span>
-                  <span>🎯 Đạt ≥ {exam.passScorePercent}%</span>
-                  <span className="text-amber-300 font-semibold">⚡ +{exam.xpReward} XP</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => startExam(exam.id)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#272a34] hover:bg-[#3b66f5] text-white text-xs font-bold transition-colors cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" /> Vào phòng thi ngay
-              </button>
-            </div>
-          ))}
         </div>
       </div>
 
