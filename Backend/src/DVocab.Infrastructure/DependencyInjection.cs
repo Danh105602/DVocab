@@ -46,6 +46,7 @@ public static class DependencyInjection
 
         services.AddHttpClient("AzureSpeech", c => c.Timeout = TimeSpan.FromSeconds(25));
         services.AddHttpClient("OpenAI", c => c.Timeout = TimeSpan.FromSeconds(30));
+        services.AddHttpClient("OAuth", c => c.Timeout = TimeSpan.FromSeconds(20));
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IVocabularyService, VocabularyService>();

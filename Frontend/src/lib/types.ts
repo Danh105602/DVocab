@@ -19,6 +19,9 @@ export interface UserProfileDto {
   email: string;
   displayName: string;
   avatarColor: string;
+  avatarUrl?: string | null;
+  authProvider: "local" | "google" | "facebook" | "github" | string;
+  isGuestDemo: boolean;
   activeLanguageCode: LanguageCode;
   totalXp: number;
   level: number;
@@ -29,6 +32,13 @@ export interface UserProfileDto {
   dailyGoalXp: number;
   todayXp: number;
   studiedToday: boolean;
+}
+
+export interface OAuthProviderStatusDto {
+  provider: "google" | "facebook" | "github";
+  displayName: string;
+  configured: boolean;
+  callbackPath: string;
 }
 
 export interface VocabExampleDto {

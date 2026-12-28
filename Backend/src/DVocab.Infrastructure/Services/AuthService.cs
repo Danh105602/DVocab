@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Text.RegularExpressions;
 using DVocab.Application.DTOs;
 using DVocab.Application.Interfaces;
 using DVocab.Domain.Entities;
@@ -15,6 +16,7 @@ public class AuthService : IAuthService
 {
     private readonly DVocabDbContext _db;
     private readonly IConfiguration _config;
+    private static readonly string[] Palette = { "#3b66f5", "#ec4899", "#14b8a6", "#f59e0b", "#8b5cf6", "#0ea5e9" };
 
     public AuthService(DVocabDbContext db, IConfiguration config)
     {
@@ -27,18 +29,30 @@ public class AuthService : IAuthService
         var username = request.Username.Trim().ToLowerInvariant();
         var email = request.Email.Trim().ToLowerInvariant();
 
-        if (await _db.Users.AnyAsync(u => u.Username == username || u.Email == email))
-            throw new InvalidOperationException("Tên đăng nhập hoặc email đã tồn tại.");
+        if (username.Length < 3 || !Regex.IsMatch(username, "^[a-z0-9._-]+$"))
+            throw new InvalidOperationException("Tên đăng nhập phải từ 3 ký tự trở lên (chỉ gồm chữ cái, số, dấu chấm hoặc gạch dưới).");
 
-        var palette = new[] { "#6366f1", "#ec4899", "#14b8a6", "#f59e0b", "#8b5cf6", "#0ea5e9" };
+        if (!email.Contains('@') || !email.Contains('.'))
+            throw new InvalidOperationException("Địa chỉ email không hợp lệ.");
+
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
+            throw new InvalidOperationException("Mật khẩu phải có ít nhất 6 ký tự.");
+
+        if (await _db.Users.AnyAsync(u => u.Username == username))
+            throw new InvalidOperationException("Tên đăng nhập này đã được sử dụng.");
+
+        if (await _db.Users.AnyAsync(u => u.Email == email))
+            throw new InvalidOperationException("Email này đã được đăng ký. Hãy đăng nhập hoặc dùng đăng nhập xã hội.");
+
         var user = new User
         {
             Username = username,
             Email = email,
-            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.Username : request.DisplayName.Trim(),
+            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.Username.Trim() : request.DisplayName.Trim(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-            ActiveLanguageCode = string.IsNullOrWhiteSpace(request.ActiveLanguageCode) ? "en" : request.ActiveLanguageCode,
-            AvatarColor = palette[Random.Shared.Next(palette.Length)],
+            AuthProvider = "local",
+            ActiveLanguageCode = string.IsNullOrWhiteSpace(request.ActiveLanguageCode) ? "en" : request.ActiveLanguageCode.Trim().ToLowerInvariant(),
+            AvatarColor = Palette[Random.Shared.Next(Palette.Length)],
             StreakFreezes = 2,
             Gems = 150,
             DailyGoalXp = 50
@@ -47,7 +61,7 @@ public class AuthService : IAuthService
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
-        var profile = await BuildProfileAsync(user);
+        var profile = await BuildProfileAsync(user, isGuestDemo: false);
         return new AuthResponse(GenerateJwt(user), profile);
     }
 
@@ -55,18 +69,111 @@ public class AuthService : IAuthService
     {
         var key = request.EmailOrUsername.Trim().ToLowerInvariant();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == key || u.Username == key);
-        if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-            throw new UnauthorizedAccessException("Sai thông tin đăng nhập hoặc mật khẩu.");
+        if (user is null)
+            throw new UnauthorizedAccessException("Tài khoản không tồn tại.");
 
-        var profile = await BuildProfileAsync(user);
+        if (string.IsNullOrWhiteSpace(user.PasswordHash) && user.AuthProvider != "local")
+            throw new UnauthorizedAccessException($"Tài khoản này được đăng ký bằng {user.AuthProvider.ToUpperInvariant()}. Vui lòng đăng nhập bằng nút {user.AuthProvider}.");
+
+        if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+            throw new UnauthorizedAccessException("Mật khẩu không chính xác.");
+
+        var profile = await BuildProfileAsync(user, isGuestDemo: false);
         return new AuthResponse(GenerateJwt(user), profile);
     }
 
-    public async Task<UserProfileDto> GetProfileAsync(Guid userId)
+    public async Task<AuthResponse> LoginOrRegisterExternalAsync(ExternalAuthUserInfo info)
+    {
+        var provider = info.Provider.Trim().ToLowerInvariant();
+        var email = info.Email.Trim().ToLowerInvariant();
+
+        var user = await _db.Users.FirstOrDefaultAsync(u =>
+            u.AuthProvider == provider && u.ProviderUserId == info.ProviderUserId);
+
+        if (user is null && !string.IsNullOrWhiteSpace(email))
+        {
+            user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+            if (user is not null)
+            {
+                // Link existing account safely and refresh avatar
+                if (string.IsNullOrWhiteSpace(user.AvatarUrl) && !string.IsNullOrWhiteSpace(info.AvatarUrl))
+                    user.AvatarUrl = info.AvatarUrl;
+                user.EmailVerified = true;
+                await _db.SaveChangesAsync();
+            }
+        }
+
+        if (user is null)
+        {
+            var baseUsername = Regex.Replace(
+                (!string.IsNullOrWhiteSpace(email) ? email.Split('@')[0] : info.DisplayName).ToLowerInvariant(),
+                "[^a-z0-9._-]",
+                "");
+            if (baseUsername.Length < 3) baseUsername = $"{provider}_user";
+
+            var username = baseUsername;
+            var suffix = 1;
+            while (await _db.Users.AnyAsync(u => u.Username == username))
+            {
+                username = $"{baseUsername}{suffix++}";
+            }
+
+            user = new User
+            {
+                Username = username,
+                Email = string.IsNullOrWhiteSpace(email) ? $"{username}@{provider}.dvocab.local" : email,
+                DisplayName = string.IsNullOrWhiteSpace(info.DisplayName) ? username : info.DisplayName.Trim(),
+                PasswordHash = string.Empty,
+                AuthProvider = provider,
+                ProviderUserId = info.ProviderUserId,
+                AvatarUrl = info.AvatarUrl,
+                EmailVerified = true,
+                AvatarColor = Palette[Random.Shared.Next(Palette.Length)],
+                ActiveLanguageCode = "en",
+                StreakFreezes = 2,
+                Gems = 150,
+                DailyGoalXp = 50
+            };
+
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync();
+        }
+        else if (!string.IsNullOrWhiteSpace(info.AvatarUrl) && user.AvatarUrl != info.AvatarUrl)
+        {
+            user.AvatarUrl = info.AvatarUrl;
+            await _db.SaveChangesAsync();
+        }
+
+        var profile = await BuildProfileAsync(user, isGuestDemo: false);
+        return new AuthResponse(GenerateJwt(user), profile);
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
+            throw new InvalidOperationException("Mật khẩu mới phải có ít nhất 6 ký tự.");
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");
+
+        if (!string.IsNullOrWhiteSpace(user.PasswordHash))
+        {
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword) ||
+                !BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
+            {
+                throw new UnauthorizedAccessException("Mật khẩu hiện tại không đúng.");
+            }
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task<UserProfileDto> GetProfileAsync(Guid userId, bool isGuestDemo = false)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");
-        return await BuildProfileAsync(user);
+        return await BuildProfileAsync(user, isGuestDemo);
     }
 
     public async Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
@@ -84,7 +191,7 @@ public class AuthService : IAuthService
             user.AvatarColor = request.AvatarColor.Trim();
 
         await _db.SaveChangesAsync();
-        return await BuildProfileAsync(user);
+        return await BuildProfileAsync(user, isGuestDemo: false);
     }
 
     public async Task<Guid> GetOrCreateDemoUserIdAsync()
@@ -101,6 +208,7 @@ public class AuthService : IAuthService
             Email = "demo@dvocab.app",
             DisplayName = "Học viên DVocab",
             PasswordHash = BCrypt.Net.BCrypt.HashPassword("Demo@123"),
+            AuthProvider = "local",
             ActiveLanguageCode = "en",
             TotalXp = 620,
             Level = 3,
@@ -115,7 +223,7 @@ public class AuthService : IAuthService
         return created.Id;
     }
 
-    private async Task<UserProfileDto> BuildProfileAsync(User user)
+    private async Task<UserProfileDto> BuildProfileAsync(User user, bool isGuestDemo)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var todayLog = await _db.DailyActivityLogs
@@ -128,6 +236,9 @@ public class AuthService : IAuthService
             user.Email,
             user.DisplayName,
             user.AvatarColor,
+            user.AvatarUrl,
+            user.AuthProvider,
+            isGuestDemo,
             user.ActiveLanguageCode,
             user.TotalXp,
             user.Level,
@@ -154,7 +265,8 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.Username),
-            new Claim("displayName", user.DisplayName)
+            new Claim("displayName", user.DisplayName),
+            new Claim("provider", user.AuthProvider)
         };
 
         var token = new JwtSecurityToken(

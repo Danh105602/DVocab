@@ -20,7 +20,7 @@ public static class DbSeeder
     {
         await db.Database.EnsureCreatedAsync();
 
-        // Ensure fast composite index on existing SQL Server DBs (PostgreSQL/SQLite create it automatically via EnsureCreated)
+        // Ensure fast composite index & OAuth columns on existing SQL Server / PostgreSQL DBs
         if (db.Database.IsSqlServer())
         {
             await db.Database.ExecuteSqlRawAsync("""
@@ -28,6 +28,19 @@ public static class DbSeeder
                 BEGIN
                     CREATE NONCLUSTERED INDEX IX_VocabularyItems_DeckId_OrderIndex ON VocabularyItems (DeckId, OrderIndex);
                 END
+                IF COL_LENGTH('Users', 'AvatarUrl') IS NULL ALTER TABLE Users ADD AvatarUrl NVARCHAR(MAX) NULL;
+                IF COL_LENGTH('Users', 'AuthProvider') IS NULL ALTER TABLE Users ADD AuthProvider NVARCHAR(32) NOT NULL DEFAULT 'local';
+                IF COL_LENGTH('Users', 'ProviderUserId') IS NULL ALTER TABLE Users ADD ProviderUserId NVARCHAR(128) NULL;
+                IF COL_LENGTH('Users', 'EmailVerified') IS NULL ALTER TABLE Users ADD EmailVerified BIT NOT NULL DEFAULT 0;
+                """);
+        }
+        else if (db.Database.IsNpgsql())
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AvatarUrl" text NULL;
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AuthProvider" text NOT NULL DEFAULT 'local';
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "ProviderUserId" text NULL;
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "EmailVerified" boolean NOT NULL DEFAULT false;
                 """);
         }
 

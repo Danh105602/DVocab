@@ -8,6 +8,10 @@ public class User
     public string PasswordHash { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
     public string AvatarColor { get; set; } = "#6366f1";
+    public string? AvatarUrl { get; set; }
+    public string AuthProvider { get; set; } = "local"; // local, google, facebook, github
+    public string? ProviderUserId { get; set; }
+    public bool EmailVerified { get; set; }
     public string ActiveLanguageCode { get; set; } = "en";
 
     // Gamification & Streak

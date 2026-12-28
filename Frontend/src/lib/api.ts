@@ -5,6 +5,7 @@ import type {
   ExamSummaryDto,
   GroupMessageDto,
   LanguageDto,
+  OAuthProviderStatusDto,
   PronunciationAssessResponse,
   ReadingPassageDto,
   SrsDashboardDto,
@@ -95,6 +96,19 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ message: string }>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+  getAuthProviders: () => request<OAuthProviderStatusDto[]>("/api/auth/providers"),
+  getOAuthStartUrl: (provider: "google" | "facebook" | "github") => {
+    const returnUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${window.location.pathname}`
+        : "http://localhost:3001/";
+    return `${API_BASE}/api/auth/oauth/${provider}/start?returnUrl=${encodeURIComponent(returnUrl)}`;
+  },
 
   // Vocabulary
   getLanguages: () => request<LanguageDto[]>("/api/vocabulary/languages"),

@@ -5,6 +5,7 @@ using DVocab.Infrastructure;
 using DVocab.Infrastructure.Persistence;
 using DVocab.Infrastructure.Persistence.SeedData;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -75,6 +76,15 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Trust reverse proxy headers (Render HTTPS load balancer) so OAuth redirect_uri uses https://
+var fwdOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+fwdOptions.KnownNetworks.Clear();
+fwdOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(fwdOptions);
 
 // Seed core schema & 24 decks fast (<2s) so cloud health checks bind $PORT immediately
 using (var scope = app.Services.CreateScope())

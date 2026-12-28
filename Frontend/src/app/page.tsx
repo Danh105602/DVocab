@@ -35,7 +35,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, setAuthToken } from "@/lib/api";
 import FlagIcon from "@/components/FlagIcon";
 import StreakBanner from "@/components/StreakBanner";
 import VocabTableView from "@/components/VocabTableView";
@@ -108,6 +108,8 @@ export default function HomePage() {
   // Modals & errors
   const [showCreateDeck, setShowCreateDeck] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [oauthToast, setOauthToast] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -135,6 +137,36 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    // Capture OAuth 2.0 callback token from URL fragment (#oauth_token=...) or error query (?authError=...)
+    if (typeof window !== "undefined") {
+      const hash = window.location.hash;
+      if (hash && hash.includes("oauth_token=")) {
+        const hp = new URLSearchParams(hash.slice(1));
+        const tok = hp.get("oauth_token");
+        const prov = hp.get("provider") || "OAuth";
+        if (tok) {
+          setAuthToken(tok);
+          setOauthToast(`🎉 Đăng nhập bằng ${prov.toUpperCase()} thành công!`);
+          setTimeout(() => setOauthToast(null), 5000);
+        }
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+
+      const qp = new URLSearchParams(window.location.search);
+      const authErr = qp.get("authError");
+      const prov = qp.get("provider");
+      if (authErr) {
+        setAuthNotice(
+          authErr === "not_configured"
+            ? `Chưa cấu hình khóa OAuth cho ${prov?.toUpperCase()}. Hãy điền ClientId & ClientSecret trong biến môi trường Backend.`
+            : authErr === "cancelled"
+            ? `Bạn đã hủy đăng nhập bằng ${prov?.toUpperCase()}.`
+            : `Đăng nhập bằng ${prov?.toUpperCase()} thất bại. Vui lòng thử lại.`
+        );
+        setShowAuth(true);
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+    }
     loadAll();
   }, [loadAll]);
 
@@ -401,13 +433,33 @@ export default function HomePage() {
         <div className="p-3 border-t border-[#2d2f37]">
           <button
             type="button"
-            onClick={() => setShowAuth(true)}
+            onClick={() => {
+              setAuthNotice(null);
+              setShowAuth(true);
+            }}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13.5px] font-medium text-zinc-300 hover:bg-[#2a2c33] hover:text-white transition-colors cursor-pointer"
           >
-            <Settings className="w-[18px] h-[18px] shrink-0" />
+            {user && !user.isGuestDemo ? (
+              user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.displayName}
+                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                  style={{ backgroundColor: user.avatarColor }}
+                >
+                  {user.displayName.slice(0, 1).toUpperCase()}
+                </span>
+              )
+            ) : (
+              <Settings className="w-[18px] h-[18px] shrink-0" />
+            )}
             {!sidebarCollapsed && (
               <span className="truncate">
-                {user ? user.displayName : "Cài đặt & Đăng nhập"}
+                {user && !user.isGuestDemo ? user.displayName : "Đăng nhập / Đăng ký"}
               </span>
             )}
           </button>
@@ -512,6 +564,11 @@ export default function HomePage() {
 
         {/* Main Scrollable Container */}
         <main className="flex-1 px-4 sm:px-8 py-6 max-w-6xl w-full">
+          {oauthToast && (
+            <div className="mb-5 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-sm font-semibold">
+              {oauthToast}
+            </div>
+          )}
           {apiError && (
             <div className="mb-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm">
               ⚠️ {apiError} — Hãy đảm bảo Backend .NET 10 đang chạy tại <code>http://localhost:5080</code>.
@@ -1285,9 +1342,17 @@ export default function HomePage() {
       )}
       {showAuth && (
         <AuthModal
-          onClose={() => setShowAuth(false)}
+          currentUser={user}
+          initialNotice={authNotice}
+          onClose={() => {
+            setShowAuth(false);
+            setAuthNotice(null);
+          }}
           onAuthenticated={(u) => {
             setUser(u);
+            refreshProgress();
+          }}
+          onLoggedOut={() => {
             refreshProgress();
           }}
         />

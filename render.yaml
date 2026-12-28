@@ -34,6 +34,18 @@ services:
         sync: false
       - key: OpenAI__Model
         value: gpt-4o-mini
+      - key: OAuth__Google__ClientId
+        sync: false
+      - key: OAuth__Google__ClientSecret
+        sync: false
+      - key: OAuth__Facebook__AppId
+        sync: false
+      - key: OAuth__Facebook__AppSecret
+        sync: false
+      - key: OAuth__GitHub__ClientId
+        sync: false
+      - key: OAuth__GitHub__ClientSecret
+        sync: false
 
   - type: web
     name: dvocab-web
