@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DVocab.Api/DVocab.Api.csproj" />
+    <Project Path="src/DVocab.Application/DVocab.Application.csproj" />
+    <Project Path="src/DVocab.Domain/DVocab.Domain.csproj" />
+    <Project Path="src/DVocab.Infrastructure/DVocab.Infrastructure.csproj" />
+  </Folder>
+</Solution>

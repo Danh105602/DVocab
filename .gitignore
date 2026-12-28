@@ -1,0 +1,26 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+*.log
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.env.local
+.env.development.local
+.env.production.local
+npm-debug.log*
+
+# Local DB / OS
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+.DS_Store
+Thumbs.db

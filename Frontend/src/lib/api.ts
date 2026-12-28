@@ -1,0 +1,279 @@
+import type {
+  CompleteSessionResponse,
+  ExamDetailDto,
+  ExamResultDto,
+  ExamSummaryDto,
+  GroupMessageDto,
+  LanguageDto,
+  PronunciationAssessResponse,
+  ReadingPassageDto,
+  SrsDashboardDto,
+  SrsReviewResponse,
+  StreakSummaryDto,
+  StudyGroupDetailDto,
+  StudyGroupSummaryDto,
+  TtsResponse,
+  UserProfileDto,
+  VocabularyDeckDetailDto,
+  VocabularyDeckSummaryDto,
+  VocabularyItemDto,
+  WritingEvaluateResponse,
+} from "./types";
+
+function resolveApiBase(): string {
+  const raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").trim();
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withScheme.replace(/\/+$/, "");
+}
+
+export const API_BASE = resolveApiBase();
+
+function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("dvocab_token");
+}
+
+export function setAuthToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  if (token) localStorage.setItem("dvocab_token", token);
+  else localStorage.removeItem("dvocab_token");
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(init?.headers as Record<string, string>),
+  };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      if (err?.message) msg = err.message;
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  // Auth
+  me: () => request<UserProfileDto>("/api/auth/me"),
+  login: (emailOrUsername: string, password: string) =>
+    request<{ token: string; user: UserProfileDto }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ emailOrUsername, password }),
+    }),
+  register: (payload: {
+    username: string;
+    email: string;
+    password: string;
+    displayName: string;
+    activeLanguageCode: string;
+  }) =>
+    request<{ token: string; user: UserProfileDto }>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateProfile: (payload: {
+    displayName?: string;
+    activeLanguageCode?: string;
+    dailyGoalXp?: number;
+  }) =>
+    request<UserProfileDto>("/api/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  // Vocabulary
+  getLanguages: () => request<LanguageDto[]>("/api/vocabulary/languages"),
+  getDecks: (params?: {
+    language?: string;
+    level?: string;
+    category?: string;
+    search?: string;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.language && params.language !== "all")
+      sp.set("language", params.language);
+    if (params?.level && params.level !== "all") sp.set("level", params.level);
+    if (params?.category && params.category !== "all")
+      sp.set("category", params.category);
+    if (params?.search) sp.set("search", params.search);
+    const qs = sp.toString();
+    return request<VocabularyDeckSummaryDto[]>(
+      `/api/vocabulary/decks${qs ? `?${qs}` : ""}`
+    );
+  },
+  getDeckDetail: (deckId: string, page = 1, pageSize = 25, search?: string) => {
+    const sp = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (search?.trim()) sp.set("search", search.trim());
+    return request<VocabularyDeckDetailDto>(
+      `/api/vocabulary/decks/${deckId}?${sp.toString()}`
+    );
+  },
+  createDeck: (payload: Record<string, unknown>) =>
+    request<VocabularyDeckDetailDto>("/api/vocabulary/decks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  addWordToDeck: (deckId: string, payload: Record<string, unknown>) =>
+    request<VocabularyItemDto>(`/api/vocabulary/decks/${deckId}/items`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  cloneDeck: (deckId: string) =>
+    request<VocabularyDeckDetailDto>(`/api/vocabulary/decks/${deckId}/clone`, {
+      method: "POST",
+    }),
+
+  // SRS & Streak
+  getSrs: (language?: string) =>
+    request<SrsDashboardDto>(
+      `/api/learning/srs${language && language !== "all" ? `?language=${language}` : ""}`
+    ),
+  submitSrsReview: (vocabularyItemId: string, quality: number) =>
+    request<SrsReviewResponse>("/api/learning/srs/review", {
+      method: "POST",
+      body: JSON.stringify({ vocabularyItemId, quality }),
+    }),
+  completeSession: (payload: {
+    deckId?: string | null;
+    languageCode: string;
+    mode: string;
+    scorePercent: number;
+    durationSeconds: number;
+    itemsCount: number;
+  }) =>
+    request<CompleteSessionResponse>("/api/learning/session/complete", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getStreak: () => request<StreakSummaryDto>("/api/learning/streak"),
+  buyFreeze: () =>
+    request<{
+      success: boolean;
+      message: string;
+      streakFreezes: number;
+      gems: number;
+    }>("/api/learning/streak/buy-freeze", { method: "POST" }),
+
+  // Speech & AI
+  tts: (text: string, languageCode: string, rate = 1.0) =>
+    request<TtsResponse>("/api/speech/tts", {
+      method: "POST",
+      body: JSON.stringify({ text, languageCode, rate }),
+    }),
+  assessPronunciation: (payload: {
+    targetText: string;
+    languageCode: string;
+    audioBase64?: string | null;
+    spokenTranscriptFallback?: string | null;
+  }) =>
+    request<PronunciationAssessResponse>("/api/speech/assess", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  evaluateWriting: (payload: {
+    languageCode: string;
+    prompt: string;
+    userText: string;
+    targetWord?: string;
+  }) =>
+    request<WritingEvaluateResponse>("/api/ai/evaluate-writing", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  // Reading & Exams
+  getReadingPassages: (language?: string) =>
+    request<ReadingPassageDto[]>(
+      `/api/reading${language && language !== "all" ? `?language=${language}` : ""}`
+    ),
+  submitReading: (
+    passageId: string,
+    answers: Record<string, number>,
+    durationSeconds: number
+  ) =>
+    request<{
+      correctCount: number;
+      totalQuestions: number;
+      scorePercent: number;
+      xpAwarded: number;
+      streak: StreakSummaryDto;
+    }>("/api/reading/submit", {
+      method: "POST",
+      body: JSON.stringify({ passageId, answers, durationSeconds }),
+    }),
+
+  getExams: (language?: string) =>
+    request<ExamSummaryDto[]>(
+      `/api/exams${language && language !== "all" ? `?language=${language}` : ""}`
+    ),
+  getExamDetail: (examId: string) =>
+    request<ExamDetailDto>(`/api/exams/${examId}`),
+  submitExam: (
+    examId: string,
+    answers: Record<string, string>,
+    durationSeconds: number
+  ) =>
+    request<ExamResultDto>(`/api/exams/${examId}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers, durationSeconds }),
+    }),
+
+  // Study Groups
+  getGroups: (language?: string) =>
+    request<StudyGroupSummaryDto[]>(
+      `/api/groups${language && language !== "all" ? `?language=${language}` : ""}`
+    ),
+  getGroupDetail: (groupId: string) =>
+    request<StudyGroupDetailDto>(`/api/groups/${groupId}`),
+  createGroup: (payload: {
+    name: string;
+    description: string;
+    languageCode: string;
+    targetLevel: string;
+  }) =>
+    request<StudyGroupDetailDto>("/api/groups", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  joinGroup: (groupId: string) =>
+    request<StudyGroupDetailDto>(`/api/groups/${groupId}/join`, {
+      method: "POST",
+    }),
+  joinGroupByCode: (inviteCode: string) =>
+    request<StudyGroupDetailDto>(
+      `/api/groups/join-code/${encodeURIComponent(inviteCode)}`,
+      { method: "POST" }
+    ),
+  postGroupMessage: (
+    groupId: string,
+    content: string,
+    sharedDeckId?: string
+  ) =>
+    request<GroupMessageDto>(`/api/groups/${groupId}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ content, sharedDeckId }),
+    }),
+  shareDeckToGroup: (groupId: string, deckId: string) =>
+    request<{ shared: boolean }>(`/api/groups/${groupId}/share-deck`, {
+      method: "POST",
+      body: JSON.stringify({ deckId }),
+    }),
+};

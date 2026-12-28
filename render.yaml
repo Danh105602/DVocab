@@ -1,0 +1,53 @@
+# Render Blueprint — 1-Click Free Deployment for DVocab (API .NET 10 + Web Next.js + PostgreSQL)
+databases:
+  - name: dvocab-db
+    plan: free
+    databaseName: dvocab
+    user: dvocab_user
+    region: singapore
+
+services:
+  - type: web
+    name: dvocab-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: Backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dvocab-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      - key: Jwt__Issuer
+        value: DVocab.Api
+      - key: Jwt__Audience
+        value: DVocab.Frontend
+      - key: AzureSpeech__SubscriptionKey
+        sync: false
+      - key: AzureSpeech__Region
+        value: eastasia
+      - key: OpenAI__ApiKey
+        sync: false
+      - key: OpenAI__Model
+        value: gpt-4o-mini
+
+  - type: web
+    name: dvocab-web
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: Frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: dvocab-api
+          property: host

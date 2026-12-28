@@ -1,0 +1,6 @@
+@DVocab.Api_HostAddress = http://localhost:5062
+
+GET {{DVocab.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
