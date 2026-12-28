@@ -8,6 +8,8 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
+    private const string PackVersionTag = "v2-vi";
+
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -104,30 +106,60 @@ public static class JsonPackLoader
                     }
 
                     var currentCount = existingCounts.GetValueOrDefault(targetDeck.Id, 0);
-                    // Already populated with full pack -> skip for instant restarts!
-                    if (currentCount >= pd.Items.Count) continue;
+                    var hasCurrentPackVersion = (targetDeck.TagsCsv ?? string.Empty)
+                        .Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase);
 
-                    var existingWords = (await db.VocabularyItems
-                        .AsNoTracking()
+                    // Already populated with v2 Vietnamese pack -> skip for instant restarts!
+                    if (hasCurrentPackVersion && currentCount >= pd.Items.Count) continue;
+
+                    // Load existing items for this deck so we can refresh v1 items in-place without breaking SRS links
+                    var existingByWord = new Dictionary<string, VocabularyItem>(StringComparer.OrdinalIgnoreCase);
+                    var existingItems = await db.VocabularyItems
                         .Where(i => i.DeckId == targetDeck.Id)
-                        .Select(i => i.Word.ToLower())
-                        .ToListAsync())
-                        .ToHashSet();
+                        .OrderBy(i => i.OrderIndex)
+                        .ToListAsync();
+                    foreach (var exItem in existingItems)
+                    {
+                        var k = exItem.Word.Trim();
+                        if (!existingByWord.ContainsKey(k)) existingByWord[k] = exItem;
+                    }
 
-                    var orderIdx = currentCount;
-                    var batch = new List<VocabularyItem>(1000);
+                    var orderIdx = existingItems.Count;
+                    var insertBatch = new List<VocabularyItem>(1000);
+                    var updatedCount = 0;
 
                     foreach (var item in pd.Items)
                     {
                         var wordClean = item.Word.Trim();
                         if (string.IsNullOrWhiteSpace(wordClean)) continue;
                         if (wordClean.Length > 155) wordClean = wordClean[..155];
-                        if (!existingWords.Add(wordClean.ToLowerInvariant())) continue;
 
                         var phonetic = (item.Phonetic ?? string.Empty).Trim();
                         if (phonetic.Length > 195) phonetic = phonetic[..195];
 
-                        batch.Add(new VocabularyItem
+                        if (existingByWord.TryGetValue(wordClean, out var existing))
+                        {
+                            // Keep the top 10 hand-curated showcase words untouched; upgrade all bulk pack items in-place
+                            if (existing.OrderIndex >= 10)
+                            {
+                                existing.Phonetic = phonetic;
+                                existing.MeaningVi = item.MeaningVi ?? wordClean;
+                                existing.MeaningTarget = item.MeaningTarget;
+                                existing.HanVietOrRoot = item.HanVietOrRoot;
+                                existing.SecondaryScript = item.SecondaryScript ?? existing.SecondaryScript;
+                                existing.ExamplesJson = JsonSerializer.Serialize(item.Examples ?? new List<VocabExampleDto>(), JsonOpts);
+                                db.Entry(existing).State = EntityState.Modified;
+                                updatedCount++;
+
+                                if (updatedCount % 1000 == 0)
+                                {
+                                    await db.SaveChangesAsync();
+                                }
+                            }
+                            continue;
+                        }
+
+                        var newItem = new VocabularyItem
                         {
                             DeckId = targetDeck.Id,
                             Word = wordClean,
@@ -142,23 +174,36 @@ public static class JsonPackLoader
                             OrderIndex = orderIdx++,
                             ExamplesJson = JsonSerializer.Serialize(item.Examples ?? new List<VocabExampleDto>(), JsonOpts),
                             LanguageMetaJson = JsonSerializer.Serialize(item.Meta ?? new LanguageMetaDto(), JsonOpts)
-                        });
+                        };
 
-                        if (batch.Count >= 1000)
+                        existingByWord[wordClean] = newItem;
+                        insertBatch.Add(newItem);
+
+                        if (insertBatch.Count >= 1000)
                         {
-                            db.VocabularyItems.AddRange(batch);
+                            db.VocabularyItems.AddRange(insertBatch);
                             await db.SaveChangesAsync();
-                            db.ChangeTracker.Clear();
-                            batch.Clear();
+                            insertBatch.Clear();
                         }
                     }
 
-                    if (batch.Count > 0)
+                    if (insertBatch.Count > 0)
                     {
-                        db.VocabularyItems.AddRange(batch);
-                        await db.SaveChangesAsync();
-                        db.ChangeTracker.Clear();
+                        db.VocabularyItems.AddRange(insertBatch);
                     }
+
+                    // Mark deck as upgraded to v2-vi
+                    var deckToTag = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.Id == targetDeck.Id);
+                    if (deckToTag is not null && !(deckToTag.TagsCsv ?? string.Empty).Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        deckToTag.TagsCsv = string.IsNullOrWhiteSpace(deckToTag.TagsCsv)
+                            ? PackVersionTag
+                            : $"{deckToTag.TagsCsv},{PackVersionTag}";
+                        db.Entry(deckToTag).State = EntityState.Modified;
+                    }
+
+                    await db.SaveChangesAsync();
+                    db.ChangeTracker.Clear();
                 }
             }
         }
