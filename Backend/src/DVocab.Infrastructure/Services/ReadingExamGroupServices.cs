@@ -4,6 +4,7 @@ using DVocab.Application.Interfaces;
 using DVocab.Domain.Entities;
 using DVocab.Domain.Enums;
 using DVocab.Infrastructure.Persistence;
+using DVocab.Infrastructure.Persistence.SeedData;
 using Microsoft.EntityFrameworkCore;
 
 namespace DVocab.Infrastructure.Services;
@@ -73,13 +74,20 @@ public class ReadingAndExamService : IReadingAndExamService
         return new SubmitReadingResponse(correct, questions.Count, scorePercent, xp, streak);
     }
 
-    public async Task<List<ExamSummaryDto>> GetExamsAsync(Guid userId, string? languageCode)
+    public async Task<List<ExamSummaryDto>> GetExamsAsync(Guid userId, string? languageCode, string? levelTag = null)
     {
         var q = _db.Exams.AsNoTracking().Include(e => e.Questions).AsQueryable();
         if (!string.IsNullOrWhiteSpace(languageCode) && languageCode != "all")
             q = q.Where(e => e.LanguageCode == languageCode.ToLowerInvariant());
+        if (!string.IsNullOrWhiteSpace(levelTag) && levelTag != "all")
+            q = q.Where(e => e.LevelTag == levelTag);
 
-        var exams = await q.OrderBy(e => e.LanguageCode).ToListAsync();
+        var exams = await q
+            .OrderBy(e => e.LanguageCode)
+            .ThenBy(e => e.LevelTag)
+            .ThenBy(e => e.ExamType)
+            .ToListAsync();
+
         var bestScores = await _db.ExamAttempts
             .AsNoTracking()
             .Where(a => a.UserId == userId)
@@ -99,6 +107,47 @@ public class ReadingAndExamService : IReadingAndExamService
             e.Questions.Count,
             e.XpReward,
             bestScores.TryGetValue(e.Id, out var best) ? best : null)).ToList();
+    }
+
+    public async Task<ExamDetailDto> GenerateLevelExamAsync(Guid userId, GenerateExamRequest request)
+    {
+        var lang = request.LanguageCode.Trim().ToLowerInvariant();
+        var level = request.LevelTag.Trim();
+
+        var deck = await _db.VocabularyDecks
+            .AsNoTracking()
+            .Where(d => d.LanguageCode == lang && d.LevelTag == level)
+            .OrderBy(d => d.Visibility)
+            .FirstOrDefaultAsync()
+            ?? throw new KeyNotFoundException($"Chưa có bộ từ vựng cho ngôn ngữ {lang.ToUpperInvariant()} hạng {level}.");
+
+        var totalWords = await _db.VocabularyItems.AsNoTracking().CountAsync(v => v.DeckId == deck.Id);
+        var maxOffset = Math.Max(0, totalWords - 80);
+        var randomOffset = maxOffset > 0 ? Random.Shared.Next(0, maxOffset) : 0;
+
+        var pool = await _db.VocabularyItems
+            .AsNoTracking()
+            .Where(v => v.DeckId == deck.Id)
+            .OrderBy(v => v.OrderIndex)
+            .Skip(randomOffset)
+            .Take(80)
+            .ToListAsync();
+
+        if (pool.Count < 6)
+        {
+            pool = await _db.VocabularyItems
+                .AsNoTracking()
+                .Where(v => v.DeckId == deck.Id)
+                .OrderBy(v => v.OrderIndex)
+                .Take(80)
+                .ToListAsync();
+        }
+
+        var exam = ExamCatalog.BuildExamFromPool(lang, level, pool, request.QuestionCount, isOfficialSeed: false);
+        _db.Exams.Add(exam);
+        await _db.SaveChangesAsync();
+
+        return (await GetExamDetailAsync(userId, exam.Id))!;
     }
 
     public async Task<ExamDetailDto?> GetExamDetailAsync(Guid userId, Guid examId)

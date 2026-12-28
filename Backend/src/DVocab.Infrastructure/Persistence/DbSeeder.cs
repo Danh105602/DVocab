@@ -211,12 +211,13 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        // 5. Seed Mock Exams if missing
+        // 5. Seed Official Mock Exams (including full 24 exams across 4 languages x 6 levels!)
         if (!await db.Exams.AnyAsync())
         {
             db.Exams.AddRange(CreateMockExams());
             await db.SaveChangesAsync();
         }
+        await ExamCatalog.EnsureAllLevelExamsAsync(db);
 
         // 6. Seed Study Groups if missing
         if (!await db.StudyGroups.AnyAsync())

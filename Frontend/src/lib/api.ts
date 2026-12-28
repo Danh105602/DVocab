@@ -1,5 +1,6 @@
 import type {
   CompleteSessionResponse,
+  ExamAttemptSummaryDto,
   ExamDetailDto,
   ExamResultDto,
   ExamSummaryDto,
@@ -234,12 +235,21 @@ export const api = {
       body: JSON.stringify({ passageId, answers, durationSeconds }),
     }),
 
-  getExams: (language?: string) =>
-    request<ExamSummaryDto[]>(
-      `/api/exams${language && language !== "all" ? `?language=${language}` : ""}`
-    ),
+  getExams: (language?: string, level?: string) => {
+    const sp = new URLSearchParams();
+    if (language && language !== "all") sp.set("language", language);
+    if (level && level !== "all") sp.set("level", level);
+    const qs = sp.toString();
+    return request<ExamSummaryDto[]>(`/api/exams${qs ? `?${qs}` : ""}`);
+  },
   getExamDetail: (examId: string) =>
     request<ExamDetailDto>(`/api/exams/${examId}`),
+  generateExam: (languageCode: string, levelTag: string, questionCount = 12) =>
+    request<ExamDetailDto>("/api/exams/generate", {
+      method: "POST",
+      body: JSON.stringify({ languageCode, levelTag, questionCount }),
+    }),
+  getExamAttempts: () => request<ExamAttemptSummaryDto[]>("/api/exams/attempts"),
   submitExam: (
     examId: string,
     answers: Record<string, string>,

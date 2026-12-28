@@ -73,6 +73,11 @@ public record SubmitExamRequest(
     Dictionary<Guid, string> Answers,
     int DurationSeconds);
 
+public record GenerateExamRequest(
+    string LanguageCode,
+    string LevelTag,
+    int QuestionCount = 12);
+
 public record ExamQuestionFeedbackDto(
     Guid QuestionId,
     string Prompt,

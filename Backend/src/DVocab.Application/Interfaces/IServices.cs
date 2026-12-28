@@ -51,8 +51,9 @@ public interface IReadingAndExamService
     Task<ReadingPassageDto?> GetReadingPassageByIdAsync(Guid id);
     Task<SubmitReadingResponse> SubmitReadingAsync(Guid userId, SubmitReadingRequest request);
 
-    Task<List<ExamSummaryDto>> GetExamsAsync(Guid userId, string? languageCode);
+    Task<List<ExamSummaryDto>> GetExamsAsync(Guid userId, string? languageCode, string? levelTag = null);
     Task<ExamDetailDto?> GetExamDetailAsync(Guid userId, Guid examId);
+    Task<ExamDetailDto> GenerateLevelExamAsync(Guid userId, GenerateExamRequest request);
     Task<ExamResultDto> SubmitExamAsync(Guid userId, Guid examId, SubmitExamRequest request);
     Task<List<ExamAttemptSummaryDto>> GetUserExamAttemptsAsync(Guid userId);
 }

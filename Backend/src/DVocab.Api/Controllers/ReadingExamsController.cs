@@ -35,10 +35,19 @@ public class ReadingExamsController : ApiControllerBase
     }
 
     [HttpGet("exams")]
-    public async Task<ActionResult<List<ExamSummaryDto>>> GetExams([FromQuery] string? language = null)
+    public async Task<ActionResult<List<ExamSummaryDto>>> GetExams(
+        [FromQuery] string? language = null,
+        [FromQuery] string? level = null)
     {
         var userId = await ResolveUserIdAsync(_auth);
-        return Ok(await _service.GetExamsAsync(userId, language));
+        return Ok(await _service.GetExamsAsync(userId, language, level));
+    }
+
+    [HttpPost("exams/generate")]
+    public async Task<ActionResult<ExamDetailDto>> GenerateExam([FromBody] GenerateExamRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        return Ok(await _service.GenerateLevelExamAsync(userId, request));
     }
 
     [HttpGet("exams/{examId:guid}")]

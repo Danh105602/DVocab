@@ -303,6 +303,16 @@ export interface ExamResultDto {
   streak: StreakSummaryDto;
 }
 
+export interface ExamAttemptSummaryDto {
+  attemptId: string;
+  examId: string;
+  examTitle: string;
+  languageCode: LanguageCode;
+  scorePercent: number;
+  passed: boolean;
+  completedAtUtc: string;
+}
+
 export interface StudyGroupSummaryDto {
   id: string;
   name: string;
