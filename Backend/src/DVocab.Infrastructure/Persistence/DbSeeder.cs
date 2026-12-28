@@ -43,6 +43,10 @@ public static class DbSeeder
                 ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "EmailVerified" boolean NOT NULL DEFAULT false;
                 """);
         }
+        else if (db.Database.IsSqlite())
+        {
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=15000;");
+        }
 
         // 1. Seed 4 Languages if missing
         if (!await db.Languages.AnyAsync())
