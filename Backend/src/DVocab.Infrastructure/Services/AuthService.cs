@@ -82,6 +82,72 @@ public class AuthService : IAuthService
         return new AuthResponse(GenerateJwt(user), profile);
     }
 
+    public async Task<AuthResponse> QuickLoginAsync(QuickLoginRequest request)
+    {
+        var allowedPresets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "demo", "linh_polyglot", "nam_hsk", "duc_berlin"
+        };
+
+        if (!string.IsNullOrWhiteSpace(request.PresetUsername))
+        {
+            var preset = request.PresetUsername.Trim().ToLowerInvariant();
+            if (!allowedPresets.Contains(preset))
+                throw new InvalidOperationException("Tài khoản trải nghiệm không hợp lệ.");
+
+            var existing = await _db.Users.FirstOrDefaultAsync(u => u.Username == preset);
+            if (existing is null)
+            {
+                var demoId = await GetOrCreateDemoUserIdAsync();
+                existing = await _db.Users.FirstAsync(u => u.Id == demoId);
+            }
+
+            var presetProfile = await BuildProfileAsync(existing, isGuestDemo: false);
+            return new AuthResponse(GenerateJwt(existing), presetProfile);
+        }
+
+        // 1-click instant learner account creation (no password friction)
+        var rawDisplay = string.IsNullOrWhiteSpace(request.DisplayName)
+            ? "Học viên DVocab"
+            : request.DisplayName.Trim();
+        if (rawDisplay.Length > 40) rawDisplay = rawDisplay[..40];
+
+        var lang = string.IsNullOrWhiteSpace(request.ActiveLanguageCode)
+            ? "en"
+            : request.ActiveLanguageCode.Trim().ToLowerInvariant();
+        if (lang is not ("en" or "ko" or "zh" or "de")) lang = "en";
+
+        var slug = Regex.Replace(rawDisplay.ToLowerInvariant(), "[^a-z0-9]", "");
+        if (slug.Length < 3) slug = "learner";
+        if (slug.Length > 14) slug = slug[..14];
+
+        var username = $"{slug}_{Random.Shared.Next(1000, 9999)}";
+        while (await _db.Users.AnyAsync(u => u.Username == username))
+        {
+            username = $"{slug}_{Random.Shared.Next(10000, 99999)}";
+        }
+
+        var quickUser = new User
+        {
+            Username = username,
+            Email = $"{username}@quick.dvocab.app",
+            DisplayName = rawDisplay,
+            PasswordHash = string.Empty,
+            AuthProvider = "quick",
+            ActiveLanguageCode = lang,
+            AvatarColor = Palette[Random.Shared.Next(Palette.Length)],
+            StreakFreezes = 2,
+            Gems = 150,
+            DailyGoalXp = 50
+        };
+
+        _db.Users.Add(quickUser);
+        await _db.SaveChangesAsync();
+
+        var profile = await BuildProfileAsync(quickUser, isGuestDemo: false);
+        return new AuthResponse(GenerateJwt(quickUser), profile);
+    }
+
     public async Task<AuthResponse> LoginOrRegisterExternalAsync(ExternalAuthUserInfo info)
     {
         var provider = info.Provider.Trim().ToLowerInvariant();

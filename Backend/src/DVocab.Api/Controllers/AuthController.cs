@@ -51,6 +51,19 @@ public class AuthController : ApiControllerBase
         }
     }
 
+    [HttpPost("quick-login")]
+    public async Task<ActionResult<AuthResponse>> QuickLogin([FromBody] QuickLoginRequest? request)
+    {
+        try
+        {
+            return Ok(await _auth.QuickLoginAsync(request ?? new QuickLoginRequest("demo")));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("me")]
     public async Task<ActionResult<UserProfileDto>> Me()
     {

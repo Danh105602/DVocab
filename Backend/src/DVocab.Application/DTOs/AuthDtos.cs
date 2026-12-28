@@ -9,6 +9,11 @@ public record RegisterRequest(
 
 public record LoginRequest(string EmailOrUsername, string Password);
 
+public record QuickLoginRequest(
+    string? PresetUsername = null,
+    string? DisplayName = null,
+    string? ActiveLanguageCode = null);
+
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
 public record ExternalAuthUserInfo(

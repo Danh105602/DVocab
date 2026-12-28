@@ -6,6 +6,7 @@ public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
+    Task<AuthResponse> QuickLoginAsync(QuickLoginRequest request);
     Task<AuthResponse> LoginOrRegisterExternalAsync(ExternalAuthUserInfo info);
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
     Task<UserProfileDto> GetProfileAsync(Guid userId, bool isGuestDemo = false);

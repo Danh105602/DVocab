@@ -23,7 +23,11 @@ import type {
 } from "./types";
 
 function resolveApiBase(): string {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").trim();
+  let raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").trim();
+  // Guard against Render's internal service hostname (e.g. "dvocab-api") lacking ".onrender.com"
+  if (!/^https?:\/\//i.test(raw) && !raw.includes(".") && !raw.startsWith("localhost")) {
+    raw = `${raw}.onrender.com`;
+  }
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   return withScheme.replace(/\/+$/, "");
 }
@@ -49,11 +53,38 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
+  let res: Response | null = null;
+  let lastNetworkError: unknown = null;
+
+  // Retry once on Render Free cold-start (502/503/504 or transient network failure)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+      });
+      if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastNetworkError = err;
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+    }
+  }
+
+  if (!res) {
+    throw new Error(
+      `Không thể kết nối máy chủ API (${API_BASE}). Nếu web vừa ngủ đông trên Render Free, vui lòng đợi vài giây rồi thử lại.${
+        lastNetworkError instanceof Error ? "" : ""
+      }`
+    );
+  }
 
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
@@ -61,7 +92,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const err = await res.json();
       if (err?.message) msg = err.message;
     } catch {
-      // ignore
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        msg = "Máy chủ đang khởi động lại (Render Free). Vui lòng thử lại sau vài giây.";
+      }
     }
     throw new Error(msg);
   }
@@ -76,6 +109,15 @@ export const api = {
     request<{ token: string; user: UserProfileDto }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ emailOrUsername, password }),
+    }),
+  quickLogin: (payload: {
+    presetUsername?: string;
+    displayName?: string;
+    activeLanguageCode?: string;
+  }) =>
+    request<{ token: string; user: UserProfileDto }>("/api/auth/quick-login", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
   register: (payload: {
     username: string;

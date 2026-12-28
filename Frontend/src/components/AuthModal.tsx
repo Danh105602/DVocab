@@ -5,6 +5,7 @@ import {
   X,
   LogIn,
   UserPlus,
+  Zap,
   Eye,
   EyeOff,
   LogOut,
@@ -14,8 +15,11 @@ import {
   Check,
   ShieldCheck,
   Info,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 import { api, setAuthToken } from "@/lib/api";
+import FlagIcon from "@/components/FlagIcon";
 import type { LanguageCode, OAuthProviderStatusDto, UserProfileDto } from "@/lib/types";
 
 interface Props {
@@ -25,6 +29,43 @@ interface Props {
   onAuthenticated: (user: UserProfileDto) => void;
   onLoggedOut: () => void;
 }
+
+const DEMO_PRESETS: {
+  username: string;
+  name: string;
+  subtitle: string;
+  lang: LanguageCode;
+  color: string;
+}[] = [
+  {
+    username: "demo",
+    name: "Minh Anh",
+    subtitle: "Tiếng Anh · Streak 7 ngày",
+    lang: "en",
+    color: "#3b66f5",
+  },
+  {
+    username: "linh_polyglot",
+    name: "Khánh Linh",
+    subtitle: "Tiếng Hàn · TOPIK · 19 ngày",
+    lang: "ko",
+    color: "#ec4899",
+  },
+  {
+    username: "nam_hsk",
+    name: "Hoàng Nam",
+    subtitle: "Tiếng Trung · HSK · 11 ngày",
+    lang: "zh",
+    color: "#ef4444",
+  },
+  {
+    username: "duc_berlin",
+    name: "Quang Đức",
+    subtitle: "Tiếng Đức · Goethe · 9 ngày",
+    lang: "de",
+    color: "#f59e0b",
+  },
+];
 
 function GoogleIcon() {
   return (
@@ -65,21 +106,24 @@ export default function AuthModal({
 }: Props) {
   const isSignedIn = Boolean(currentUser && !currentUser.isGuestDemo);
 
-  const [tab, setTab] = useState<"login" | "register" | "account">(
+  const [tab, setTab] = useState<"login" | "quick" | "register" | "account">(
     isSignedIn ? "account" : "login"
   );
   const [providers, setProviders] = useState<OAuthProviderStatusDto[]>([]);
   const [setupGuideProvider, setSetupGuideProvider] = useState<OAuthProviderStatusDto | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  // Login / Register state
+  // Login / Register / Quick state
   const [emailOrUsername, setEmailOrUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState(currentUser?.displayName || "");
+  const [displayName, setDisplayName] = useState(
+    currentUser && !currentUser.isGuestDemo ? currentUser.displayName : ""
+  );
+  const [quickName, setQuickName] = useState("");
   const [activeLanguageCode, setActiveLanguageCode] = useState<LanguageCode>(
     currentUser?.activeLanguageCode || "en"
   );
@@ -91,6 +135,7 @@ export default function AuthModal({
   const [error, setError] = useState<string | null>(initialNotice || null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [busyPreset, setBusyPreset] = useState<string | null>(null);
 
   useEffect(() => {
     api.getAuthProviders().then(setProviders).catch(() => {});
@@ -101,9 +146,20 @@ export default function AuthModal({
   }
 
   function handleOAuthClick(id: "google" | "facebook" | "github") {
+    setError(null);
     const info = getProviderStatus(id);
     if (info && !info.configured) {
       setSetupGuideProvider(info);
+      return;
+    }
+    if (!info) {
+      // Providers chưa tải xong hoặc backend vừa khởi động -> mở tab đăng nhập nhanh thay vì redirect lỗi
+      setSetupGuideProvider({
+        provider: id,
+        displayName: id === "google" ? "Google" : id === "facebook" ? "Facebook" : "GitHub",
+        configured: false,
+        callbackPath: `https://dvocab-api.onrender.com/api/auth/oauth/${id}/callback`,
+      });
       return;
     }
     window.location.href = api.getOAuthStartUrl(id);
@@ -153,16 +209,53 @@ export default function AuthModal({
     }
   }
 
-  async function loginDemoAccount() {
+  async function loginPresetAccount(presetUsername: string) {
     setError(null);
+    setSuccess(null);
     setLoading(true);
+    setBusyPreset(presetUsername);
     try {
-      const res = await api.login("demo", "Demo@123");
+      const res = await api.quickLogin({ presetUsername });
       setAuthToken(res.token);
       onAuthenticated(res.user);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể đăng nhập tài khoản Demo.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể đăng nhập nhanh. Vui lòng thử lại sau vài giây."
+      );
+    } finally {
+      setLoading(false);
+      setBusyPreset(null);
+    }
+  }
+
+  async function submitQuickCreate(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    const trimmed = quickName.trim();
+    if (trimmed.length < 2) {
+      setError("Vui lòng nhập tên hiển thị từ 2 ký tự trở lên.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.quickLogin({
+        displayName: trimmed,
+        activeLanguageCode,
+      });
+      setAuthToken(res.token);
+      onAuthenticated(res.user);
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể tạo phiên đăng nhập nhanh. Vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }
@@ -229,12 +322,14 @@ export default function AuthModal({
             <h3 className="text-lg font-bold text-white">
               {tab === "account"
                 ? "Tài khoản DVocab"
+                : tab === "quick"
+                ? "Đăng nhập nhanh 1 chạm"
                 : tab === "login"
                 ? "Đăng nhập DVocab"
                 : "Tạo tài khoản miễn phí"}
             </h3>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Đồng bộ chuỗi Streak, SRS &amp; nhóm học trên mọi thiết bị
+              Đồng bộ chuỗi Streak, SRS, phòng thi &amp; nhóm học
             </p>
           </div>
           <button
@@ -248,14 +343,14 @@ export default function AuthModal({
 
         {/* Mode Switch Tabs */}
         {!isSignedIn ? (
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#15161a] border border-[#2a2c34]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#15161a] border border-[#2a2c34]">
             <button
               type="button"
               onClick={() => {
                 setTab("login");
                 setError(null);
               }}
-              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                 tab === "login" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -264,14 +359,26 @@ export default function AuthModal({
             <button
               type="button"
               onClick={() => {
+                setTab("quick");
+                setError(null);
+              }}
+              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                tab === "quick" ? "bg-amber-500 text-zinc-950" : "text-amber-300/90 hover:text-amber-200"
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" /> Nhanh 1 chạm
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setTab("register");
                 setError(null);
               }}
-              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                 tab === "register" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <UserPlus className="w-3.5 h-3.5" /> Đăng ký mới
+              <UserPlus className="w-3.5 h-3.5" /> Đăng ký
             </button>
           </div>
         ) : (
@@ -285,7 +392,7 @@ export default function AuthModal({
                 />
               ) : (
                 <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white"
+                  className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white shrink-0"
                   style={{ backgroundColor: currentUser?.avatarColor || "#3b66f5" }}
                 >
                   {currentUser?.displayName.slice(0, 1).toUpperCase()}
@@ -293,7 +400,9 @@ export default function AuthModal({
               )}
               <div className="min-w-0">
                 <div className="font-bold text-white text-sm truncate">{currentUser?.displayName}</div>
-                <div className="text-xs text-zinc-400 truncate">{currentUser?.email}</div>
+                <div className="text-xs text-zinc-400 truncate">
+                  @{currentUser?.username} · {currentUser?.email}
+                </div>
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-[11px] font-bold uppercase shrink-0">
@@ -303,7 +412,7 @@ export default function AuthModal({
         )}
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs">
+          <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs leading-relaxed">
             {error}
           </div>
         )}
@@ -313,8 +422,91 @@ export default function AuthModal({
           </div>
         )}
 
+        {/* ==================== QUICK 1-CLICK LOGIN TAB ==================== */}
+        {!isSignedIn && tab === "quick" && (
+          <div className="space-y-4">
+            {/* Instant personal account by name */}
+            <form
+              onSubmit={submitQuickCreate}
+              className="p-4 rounded-xl bg-[#15161a] border border-amber-500/35 space-y-3"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                <Sparkles className="w-4 h-4" />
+                <span>Tạo tài khoản cá nhân tức thì (không cần mật khẩu)</span>
+              </div>
+              <input
+                required
+                value={quickName}
+                onChange={(e) => setQuickName(e.target.value)}
+                placeholder="Nhập tên của bạn (vd: Thanh Danh)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#1e1f24] border border-[#2f323c] focus:border-amber-400 text-white text-sm outline-none"
+              />
+              <div className="flex gap-2">
+                <select
+                  value={activeLanguageCode}
+                  onChange={(e) => setActiveLanguageCode(e.target.value as LanguageCode)}
+                  className="flex-1 px-3 py-2.5 rounded-xl bg-[#1e1f24] border border-[#2f323c] text-white text-xs"
+                >
+                  <option value="en">Học chính: Tiếng Anh (CEFR/IELTS)</option>
+                  <option value="zh">Học chính: Tiếng Trung (HSK 1–6)</option>
+                  <option value="ko">Học chính: Tiếng Hàn (TOPIK 1–6)</option>
+                  <option value="de">Học chính: Tiếng Đức (Goethe A1–C2)</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {loading && !busyPreset ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="w-3.5 h-3.5" />
+                  )}
+                  Vào học ngay
+                </button>
+              </div>
+            </form>
+
+            {/* 4 Preset Accounts */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
+                Hoặc đăng nhập nhanh 1 chạm vào hồ sơ mẫu
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DEMO_PRESETS.map((p) => (
+                  <button
+                    key={p.username}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => loginPresetAccount(p.username)}
+                    className="p-2.5 rounded-xl bg-[#16181f] hover:bg-[#222634] border border-[#2c2f3b] hover:border-[#4b6cb7] flex items-center gap-2.5 text-left transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    >
+                      {busyPreset === p.username ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        p.name.slice(0, 1)
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                        <span>{p.name}</span>
+                        <FlagIcon code={p.lang} className="w-4 h-3 rounded-[2px] shrink-0" />
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate">{p.subtitle}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ==================== LOGIN / REGISTER VIEW ==================== */}
-        {!isSignedIn && (
+        {!isSignedIn && (tab === "login" || tab === "register") && (
           <>
             {/* Social Login Buttons (Google · Facebook · GitHub) */}
             <div className="space-y-2">
@@ -353,11 +545,11 @@ export default function AuthModal({
 
             {/* OAuth Setup Helper (when ClientId/Secret not yet added on Render/appsettings) */}
             {setupGuideProvider && (
-              <div className="p-3.5 rounded-xl bg-[#161a24] border border-[#3b5998]/50 space-y-2 text-xs">
+              <div className="p-3.5 rounded-xl bg-[#161a24] border border-[#3b5998]/50 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-[#8ab4f8]">
                     <Info className="w-4 h-4 shrink-0" />
-                    <span>Kích hoạt đăng nhập {setupGuideProvider.displayName} (1 phút)</span>
+                    <span>{setupGuideProvider.displayName} OAuth chưa gắn khóa API</span>
                   </div>
                   <button
                     type="button"
@@ -368,13 +560,13 @@ export default function AuthModal({
                   </button>
                 </div>
                 <p className="text-zinc-300 leading-relaxed">
-                  Backend đã sẵn sàng OAuth 2.0 cho <strong>{setupGuideProvider.displayName}</strong>. Chỉ cần điền{" "}
+                  Để bật đăng nhập thật bằng <strong>{setupGuideProvider.displayName}</strong>, quản trị viên điền{" "}
                   <code>
                     {setupGuideProvider.provider === "facebook"
                       ? "OAuth__Facebook__AppId & AppSecret"
                       : `OAuth__${setupGuideProvider.displayName}__ClientId & ClientSecret`}
                   </code>{" "}
-                  vào mục Environment của <strong>dvocab-api</strong> trên Render (hoặc <code>appsettings.json</code>) và dán Callback URL sau:
+                  trên Render với Callback URL:
                 </p>
                 <div className="flex items-center gap-1.5 bg-[#101218] border border-[#2b2e3a] rounded-lg px-2.5 py-1.5">
                   <code className="text-[11px] text-emerald-300 truncate flex-1">
@@ -389,6 +581,16 @@ export default function AuthModal({
                     {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSetupGuideProvider(null);
+                    setTab("quick");
+                  }}
+                  className="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" /> Dùng Đăng nhập nhanh 1 chạm ngay
+                </button>
               </div>
             )}
 
@@ -406,7 +608,7 @@ export default function AuthModal({
                     required
                     value={emailOrUsername}
                     onChange={(e) => setEmailOrUsername(e.target.value)}
-                    placeholder="Email hoặc tên đăng nhập"
+                    placeholder="Email hoặc tên đăng nhập (vd: demo)"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#141519] border border-[#2e313b] focus:border-[#5b8def] text-white text-sm outline-none"
                   />
                   <div className="relative">
@@ -517,10 +719,11 @@ export default function AuthModal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4d76ff] disabled:opacity-50 text-white font-bold text-sm cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4d76ff] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                {loading
-                  ? "Đang xử lý..."
+                {loading && !busyPreset && <Loader2 className="w-4 h-4 animate-spin" />}
+                {loading && !busyPreset
+                  ? "Đang xác thực..."
                   : tab === "login"
                   ? "Đăng nhập"
                   : "Đăng ký & Bắt đầu giữ Streak"}
@@ -529,11 +732,18 @@ export default function AuthModal({
               {tab === "login" && (
                 <button
                   type="button"
-                  onClick={loginDemoAccount}
+                  onClick={() => loginPresetAccount("demo")}
                   disabled={loading}
-                  className="w-full py-2 rounded-xl bg-[#252730] hover:bg-[#2f323d] border border-[#343744] text-zinc-300 text-xs font-semibold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
-                  Đăng nhập nhanh tài khoản trải nghiệm (demo)
+                  {busyPreset === "demo" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  {busyPreset === "demo"
+                    ? "Đang đăng nhập nhanh..."
+                    : "Đăng nhập nhanh 1 chạm (tài khoản trải nghiệm demo)"}
                 </button>
               )}
             </form>
@@ -574,19 +784,24 @@ export default function AuthModal({
               </div>
             </form>
 
-            {currentUser?.authProvider === "local" && (
+            {(currentUser?.authProvider === "local" || currentUser?.authProvider === "quick") && (
               <form onSubmit={handleChangePassword} className="space-y-2.5 p-3.5 rounded-xl bg-[#15161a] border border-[#2a2c34]">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400" /> Đổi mật khẩu
+                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                  {currentUser.authProvider === "quick"
+                    ? "Đặt mật khẩu (để đăng nhập trên thiết bị khác)"
+                    : "Đổi mật khẩu"}
                 </div>
-                <input
-                  type="password"
-                  required
-                  value={curPass}
-                  onChange={(e) => setCurPass(e.target.value)}
-                  placeholder="Mật khẩu hiện tại"
-                  className="w-full px-3 py-2 rounded-lg bg-[#1e1f24] border border-[#2f323c] text-xs text-white outline-none"
-                />
+                {currentUser.authProvider === "local" && (
+                  <input
+                    type="password"
+                    required
+                    value={curPass}
+                    onChange={(e) => setCurPass(e.target.value)}
+                    placeholder="Mật khẩu hiện tại"
+                    className="w-full px-3 py-2 rounded-lg bg-[#1e1f24] border border-[#2f323c] text-xs text-white outline-none"
+                  />
+                )}
                 <input
                   type="password"
                   required
@@ -600,7 +815,7 @@ export default function AuthModal({
                   disabled={loading}
                   className="w-full py-2 rounded-lg bg-[#272a34] hover:bg-[#323644] text-zinc-200 text-xs font-semibold cursor-pointer"
                 >
-                  Cập nhật mật khẩu
+                  {currentUser.authProvider === "quick" ? "Lưu mật khẩu mới" : "Cập nhật mật khẩu"}
                 </button>
               </form>
             )}

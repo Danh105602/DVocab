@@ -35,7 +35,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { api, setAuthToken } from "@/lib/api";
+import { API_BASE, api, setAuthToken } from "@/lib/api";
 import FlagIcon from "@/components/FlagIcon";
 import StreakBanner from "@/components/StreakBanner";
 import VocabTableView from "@/components/VocabTableView";
@@ -131,7 +131,7 @@ export default function HomePage() {
       setApiError(
         e instanceof Error
           ? e.message
-          : "Không thể kết nối Backend .NET API (http://localhost:5080)"
+          : `Không thể kết nối Backend .NET API (${API_BASE})`
       );
     }
   }, []);
@@ -570,8 +570,17 @@ export default function HomePage() {
             </div>
           )}
           {apiError && (
-            <div className="mb-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm">
-              ⚠️ {apiError} — Hãy đảm bảo Backend .NET 10 đang chạy tại <code>http://localhost:5080</code>.
+            <div className="mb-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm flex flex-wrap items-center justify-between gap-3">
+              <span>
+                ⚠️ {apiError} — Máy chủ API: <code>{API_BASE}</code>.
+              </span>
+              <button
+                type="button"
+                onClick={() => loadAll()}
+                className="px-3 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/45 text-white text-xs font-bold cursor-pointer"
+              >
+                Thử kết nối lại
+              </button>
             </div>
           )}
 
