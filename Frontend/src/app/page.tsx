@@ -48,6 +48,7 @@ import StoreView from "@/components/StoreView";
 import CreateDeckModal from "@/components/CreateDeckModal";
 import AuthModal from "@/components/AuthModal";
 import ThemeToggle from "@/components/ThemeToggle";
+import RoadmapHub from "@/components/RoadmapHub";
 import {
   LANG_META,
   type LanguageCode,
@@ -87,6 +88,7 @@ export default function HomePage() {
 
   // Drill-down navigation inside "Bộ từ vựng"
   const [folderLang, setFolderLang] = useState<LanguageCode | null>(null);
+  const [sectionLangFilter, setSectionLangFilter] = useState<LanguageCode | "all">("all");
   const [activeLevel, setActiveLevel] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [pinnedLangs, setPinnedLangs] = useState<LanguageCode[]>([]);
@@ -312,7 +314,7 @@ export default function HomePage() {
   const sectionLabel: Record<NavSection, string> = {
     overview: "Tổng quan",
     decks: "Bộ từ vựng",
-    roadmap: "Học theo lộ trình (SRS)",
+    roadmap: "Học theo lộ trình",
     reading: "Đọc hiểu",
     exams: "Phòng thi",
     groups: "Học nhóm",
@@ -1132,72 +1134,33 @@ export default function HomePage() {
             </>
           )}
 
-          {/* ==================== 3. HỌC THEO LỘ TRÌNH (SRS SM-2) ==================== */}
-          {section === "roadmap" && srsDashboard && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl font-bold text-[#7aa2f7]">Học theo lộ trình &amp; Lặp ngắt quãng (SRS)</h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Thuật toán SuperMemo-2 tự động nhắc ôn đúng lúc trước khi bạn quên từ vựng.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-                {[
-                  { label: "Cần ôn ngay", val: srsDashboard.dueNowCount, cls: "text-amber-300" },
-                  { label: "Đang học", val: srsDashboard.learningCount, cls: "text-[#8ab4f8]" },
-                  { label: "Đang ôn định kỳ", val: srsDashboard.reviewingCount, cls: "text-sky-300" },
-                  { label: "Đã thành thạo", val: srsDashboard.masteredCount, cls: "text-emerald-300" },
-                ].map((s) => (
-                  <div key={s.label} className="p-4 rounded-xl bg-[#1e1f24] border border-[#2c2e36]">
-                    <div className={`text-2xl font-extrabold ${s.cls}`}>{s.val}</div>
-                    <div className="text-xs text-zinc-400 mt-1">{s.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="p-5 rounded-xl bg-[#1e1f24] border border-[#2c2e36] flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-bold text-white text-base">
-                    Hàng đợi ôn tập hôm nay ({srsDashboard.dueItems.length} thẻ)
-                  </h2>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Hoàn thành phiên SRS để cộng XP và giữ chuỗi Streak mỗi ngày.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={srsDashboard.dueItems.length === 0}
-                  onClick={startGlobalSrs}
-                  className="px-5 py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
-                >
-                  Bắt đầu ôn tập ngay
-                </button>
-              </div>
-
-              <div className="p-5 rounded-xl bg-[#1e1f24] border border-[#2c2e36]">
-                <div className="text-xs font-semibold text-zinc-400 mb-3">Dự báo lịch ôn 7 ngày tới</div>
-                <div className="grid grid-cols-7 gap-2">
-                  {srsDashboard.next7DaysForecast.map((f) => (
-                    <div key={f.date} className="p-3 rounded-lg bg-[#16171b] border border-[#262830] text-center">
-                      <div className="text-[11px] text-zinc-400">{f.date.slice(5)}</div>
-                      <div className="text-lg font-bold text-[#8ab4f8] mt-1">{f.dueCount}</div>
-                      <div className="text-[10px] text-zinc-500">thẻ</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+          {/* ==================== 3. HỌC THEO LỘ TRÌNH (SKILL + 6-TIER ROADMAP + SRS) ==================== */}
+          {section === "roadmap" && (
+            <RoadmapHub
+              initialLanguage={user?.activeLanguageCode || "en"}
+              allDecks={allDecks}
+              srsDashboard={srsDashboard}
+              onOpenDeck={(deckId, startMode) => openDeck(deckId, startMode ?? null)}
+              onOpenReading={(lang) => {
+                setSectionLangFilter(lang);
+                setSection("reading");
+              }}
+              onOpenExams={(lang) => {
+                setSectionLangFilter(lang);
+                setSection("exams");
+              }}
+              onStartGlobalSrs={startGlobalSrs}
+            />
           )}
 
           {/* ==================== 4. ĐỌC HIỂU ==================== */}
           {section === "reading" && (
-            <ReadingCenter activeLanguage="all" onStreakUpdated={refreshProgress} />
+            <ReadingCenter activeLanguage={sectionLangFilter} onStreakUpdated={refreshProgress} />
           )}
 
           {/* ==================== 5. PHÒNG THI ==================== */}
           {section === "exams" && (
-            <ExamCenter activeLanguage="all" onStreakUpdated={refreshProgress} />
+            <ExamCenter activeLanguage={sectionLangFilter} onStreakUpdated={refreshProgress} />
           )}
 
           {/* ==================== 6. HỌC NHÓM ==================== */}
