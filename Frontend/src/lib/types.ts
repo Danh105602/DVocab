@@ -380,6 +380,128 @@ export interface GroupPresenceUser {
   focusTopic: string;
 }
 
+export interface RoleplayTurnResponse {
+  aiReplyTarget: string;
+  aiReplyPhonetic: string;
+  aiReplyVi: string;
+  naturalSuggestion: string;
+  feedbackVi: string;
+  fluencyScore: number;
+  suggestedNextReplies: string[];
+  xpAwarded: number;
+  provider: string;
+  streak?: StreakSummaryDto | null;
+}
+
+export interface RubricCriterionScore {
+  name: string;
+  score: number;
+  maxScore: number;
+  feedbackVi: string;
+}
+
+export interface EssayRubricResponse {
+  overallScore: number;
+  maxScore: number;
+  estimatedBand: string;
+  wordOrCharCount: number;
+  criteria: RubricCriterionScore[];
+  strengthsVi: string[];
+  improvementsVi: string[];
+  upgradedSample: string;
+  xpAwarded: number;
+  provider: string;
+  streak?: StreakSummaryDto | null;
+}
+
+export interface ExtractedVocabWordDto {
+  word: string;
+  phonetic: string;
+  meaningVi: string;
+  levelTag: string;
+  partOfSpeech: string;
+  matchedInDictionary: boolean;
+}
+
+export interface SmartVocabExtractResponse {
+  words: ExtractedVocabWordDto[];
+  matchedCount: number;
+  createdDeckId?: string | null;
+  createdDeckTitle?: string | null;
+}
+
+export interface HeatmapDayDto {
+  date: string;
+  xp: number;
+  minutes: number;
+  intensity: number;
+}
+
+export interface SkillRadarDto {
+  listening: number;
+  speaking: number;
+  reading: number;
+  writing: number;
+}
+
+export interface CertEstimateDto {
+  languageCode: LanguageCode;
+  certName: string;
+  estimatedTier: string;
+  masteredWords: number;
+  avgExamScore: number;
+  readinessPercent: number;
+}
+
+export interface QuestItemDto {
+  id: string;
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  rewardGems: number;
+  rewardXp: number;
+  completed: boolean;
+}
+
+export interface AnalyticsOverviewDto {
+  heatmap: HeatmapDayDto[];
+  skillRadar: SkillRadarDto;
+  certEstimates: CertEstimateDto[];
+  quests: QuestItemDto[];
+  totalStudyMinutes: number;
+  totalSessions: number;
+  passedExamsCount: number;
+  masteredWordsCount: number;
+}
+
+export interface ClaimQuestResponse {
+  claimed: boolean;
+  message: string;
+  newGems: number;
+  newTotalXp: number;
+  streak: StreakSummaryDto;
+}
+
+export interface LiveBattleQuestionDto {
+  index: number;
+  word: string;
+  phonetic: string;
+  languageCode: LanguageCode;
+  options: string[];
+  correctIndex: number;
+  explanationVi: string;
+}
+
+export interface LiveBattleStartResponse {
+  battleId: string;
+  groupId: string;
+  languageCode: LanguageCode;
+  startedBy: string;
+  secondsPerQuestion: number;
+  questions: LiveBattleQuestionDto[];
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }

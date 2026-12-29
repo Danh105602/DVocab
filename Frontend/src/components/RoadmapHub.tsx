@@ -30,6 +30,7 @@ interface Props {
   onOpenDeck: (deckId: string, startMode?: ArenaMode | null) => void;
   onOpenReading: (lang: LanguageCode) => void;
   onOpenExams: (lang: LanguageCode) => void;
+  onOpenGrammar?: (lang: LanguageCode, level?: string) => void;
   onStartGlobalSrs: () => void;
 }
 
@@ -499,6 +500,7 @@ export default function RoadmapHub({
   onOpenDeck,
   onOpenReading,
   onOpenExams,
+  onOpenGrammar,
   onStartGlobalSrs,
 }: Props) {
   const [selectedLang, setSelectedLang] = useState<LanguageCode>(initialLanguage);
@@ -552,6 +554,10 @@ export default function RoadmapHub({
       return;
     }
     if (skill === "grammar") {
+      if (onOpenGrammar) {
+        onOpenGrammar(selectedLang, tiers[activeTierIndex]?.levelTag);
+        return;
+      }
       // Expand Tier 1 grammar syllabus smoothly & scroll down
       const firstTag = tiers[activeTierIndex]?.levelTag || tiers[0].levelTag;
       setExpandedGrammarTier(firstTag);

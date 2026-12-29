@@ -1,10 +1,19 @@
 {
-  "name": "DVocab — Học 4 Ngoại Ngữ Anh · Hàn · Trung · Đức",
+  "name": "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
   "short_name": "DVocab",
-  "description": "Nền tảng học tiếng Anh, Hàn, Trung, Đức với 9 chế độ học, SRS, Thi thử, Nhóm học và Chuỗi Streak.",
+  "description": "Nền tảng học tiếng Anh, Trung, Hàn, Đức chuẩn quốc tế: 21.000+ từ vựng, SRS SM-2, 72 bài đọc hiểu, 72 đề thi chuẩn, AI Roleplay & Học nhóm.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#6366f1",
-  "icons": []
+  "background_color": "#141518",
+  "theme_color": "#3b66f5",
+  "orientation": "portrait-primary",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

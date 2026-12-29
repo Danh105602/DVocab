@@ -819,4 +819,93 @@ public class StudyGroupService : IStudyGroupService
             xp,
             streakSummary);
     }
+
+    public async Task<LiveBattleStartResponse?> StartLiveBattleAsync(Guid userId, Guid groupId)
+    {
+        var group = await _db.StudyGroups
+            .Include(g => g.SharedDecks)
+            .FirstOrDefaultAsync(g => g.Id == groupId);
+        if (group is null) return null;
+
+        await EnsureMembershipAsync(userId, groupId);
+        var user = await _db.Users.FirstAsync(u => u.Id == userId);
+
+        var deckIds = group.SharedDecks.Select(sd => sd.VocabularyDeckId).ToList();
+        var poolQuery = _db.VocabularyItems
+            .AsNoTracking()
+            .Include(i => i.Deck)
+            .Where(i => i.Deck != null && i.MeaningVi != "" && i.Word != "");
+
+        var candidates = deckIds.Count > 0
+            ? await poolQuery.Where(i => deckIds.Contains(i.DeckId)).Take(180).ToListAsync()
+            : new List<VocabularyItem>();
+
+        if (candidates.Count < 10)
+            candidates = await poolQuery.Where(i => i.Deck!.LanguageCode == group.LanguageCode).Take(200).ToListAsync();
+
+        if (candidates.Count < 6) return null;
+
+        var selectedWords = candidates.OrderBy(_ => Random.Shared.Next()).Take(5).ToList();
+        var questions = new List<LiveBattleQuestionDto>();
+        int idx = 0;
+
+        foreach (var item in selectedWords)
+        {
+            var distractors = candidates
+                .Where(c => c.Id != item.Id && !string.Equals(c.MeaningVi, item.MeaningVi, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(_ => Random.Shared.Next())
+                .Take(3)
+                .Select(c => c.MeaningVi.Trim())
+                .ToList();
+            if (distractors.Count < 3) continue;
+
+            var opts = new List<string>(distractors) { item.MeaningVi.Trim() }.OrderBy(_ => Random.Shared.Next()).ToList();
+            var cIdx = opts.IndexOf(item.MeaningVi.Trim());
+            questions.Add(new LiveBattleQuestionDto(
+                idx++,
+                item.Word,
+                item.Phonetic ?? "",
+                group.LanguageCode,
+                opts,
+                cIdx,
+                $"\"{item.Word}\" ({item.Phonetic}) = {item.MeaningVi}"));
+        }
+
+        if (questions.Count == 0) return null;
+
+        return new LiveBattleStartResponse(
+            Guid.NewGuid(),
+            groupId,
+            group.LanguageCode,
+            user.DisplayName,
+            15,
+            questions);
+    }
+
+    public async Task<GroupActionResultDto> FinishLiveBattleAsync(Guid userId, Guid groupId, LiveBattleFinishRequest request)
+    {
+        var member = await EnsureMembershipAsync(userId, groupId);
+        if (member is null)
+            return new GroupActionResultDto(false, "Không tìm thấy nhóm học.", 0, null, null);
+
+        var xp = Math.Clamp(15 + request.CorrectCount * 10, 15, 75);
+        member.WeeklyXp += xp;
+        var streak = await _streak.AwardXpAndUpdateStreakAsync(userId, xp, request.TotalQuestions, 3, "GroupBattle");
+        var user = await _db.Users.FirstAsync(u => u.Id == userId);
+
+        var msg = new GroupMessage
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            SenderName = user.DisplayName,
+            SenderAvatarColor = user.AvatarColor,
+            Content = $"[POMODORO] ⚔️ {user.DisplayName} vừa hoàn thành Đấu trường Đố nhanh: {request.CorrectCount}/{request.TotalQuestions} câu đúng · {request.ScorePoints} điểm (+{xp} XP cho nhóm!).",
+            SentAtUtc = DateTime.UtcNow
+        };
+        _db.GroupMessages.Add(msg);
+        await _db.SaveChangesAsync();
+
+        var dto = new GroupMessageDto(msg.Id, msg.StudyGroupId, msg.UserId, msg.SenderName, msg.SenderAvatarColor, msg.Content, null, null, msg.SentAtUtc);
+        return new GroupActionResultDto(true, $"⚔️ Hoàn thành Đấu trường! {request.CorrectCount}/{request.TotalQuestions} đúng (+{xp} XP).", xp, dto, streak);
+    }
 }

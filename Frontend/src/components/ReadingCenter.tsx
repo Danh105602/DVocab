@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
+import { recordMistake } from "@/lib/mistakes";
 import FlagIcon from "@/components/FlagIcon";
 import {
   type LanguageCode,
@@ -251,6 +252,20 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     const duration = Math.max(5, Math.round((Date.now() - startTime) / 1000));
     const res = await api.submitReading(selected.id, answers, duration);
     setResult(res);
+    // Auto-record any wrong reading answers to Mistake Notebook
+    for (const q of selected.questions) {
+      const pickedIdx = answers[q.id];
+      if (pickedIdx !== q.correctIndex) {
+        recordMistake({
+          languageCode: selected.languageCode,
+          source: "reading",
+          prompt: `[Đọc hiểu ${selected.levelTag}] ${q.question}`,
+          yourAnswer: pickedIdx != null ? q.options[pickedIdx] : "(Chưa chọn)",
+          correctAnswer: q.options[q.correctIndex],
+          explanationVi: q.explanationVi,
+        });
+      }
+    }
     setCompletedIds((prev) => ({
       ...prev,
       [selected.id]: Math.max(prev[selected.id] || 0, res.scorePercent),

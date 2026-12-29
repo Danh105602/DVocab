@@ -30,6 +30,7 @@ import {
   Crown,
   Wifi,
   WifiOff,
+  Swords,
 } from "lucide-react";
 import { API_BASE, api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
@@ -41,6 +42,7 @@ import {
   type GroupPresenceUser,
   type GroupQuizAnswerResultDto,
   type LanguageCode,
+  type LiveBattleStartResponse,
   type StudyGroupDetailDto,
   type StudyGroupSummaryDto,
   type UserProfileDto,
@@ -55,7 +57,7 @@ interface Props {
   onStreakUpdated?: () => void;
 }
 
-type GroupTab = "chat" | "pomodoro" | "decks" | "leaderboard";
+type GroupTab = "chat" | "battle" | "pomodoro" | "decks" | "leaderboard";
 
 interface QuizCardPayload {
   word: string;
@@ -149,6 +151,16 @@ export default function GroupsHub({
   const [pomoRunning, setPomoRunning] = useState(false);
   const [pomoTopic, setPomoTopic] = useState("Ôn 25 từ mới & giữ chuỗi Streak");
 
+  // Live Quiz Battle (Kahoot-style Realtime SignalR)
+  const [battle, setBattle] = useState<LiveBattleStartResponse | null>(null);
+  const [battleIdx, setBattleIdx] = useState(0);
+  const [battleSecLeft, setBattleSecLeft] = useState(15);
+  const [battleScore, setBattleScore] = useState(0);
+  const [battleCorrect, setBattleCorrect] = useState(0);
+  const [battlePicked, setBattlePicked] = useState<number | null>(null);
+  const [battleDone, setBattleDone] = useState(false);
+  const [battleBoard, setBattleBoard] = useState<{ displayName: string; scorePoints: number; correctCount: number }[]>([]);
+
   const displayName = currentUser?.displayName || "Học viên DVocab";
 
   function showToast(text: string, tone: "ok" | "warn" = "ok") {
@@ -217,6 +229,29 @@ export default function GroupsHub({
       }
     });
 
+    conn.on("BattleStarted", (incoming: LiveBattleStartResponse) => {
+      if (incoming.groupId === gid) {
+        setBattle(incoming);
+        setBattleIdx(0);
+        setBattleSecLeft(incoming.secondsPerQuestion || 15);
+        setBattleScore(0);
+        setBattleCorrect(0);
+        setBattlePicked(null);
+        setBattleDone(false);
+        setBattleBoard([]);
+      }
+    });
+
+    conn.on("BattleScoreUpdated", (payload: { groupId: string; displayName: string; scorePoints: number; correctCount: number }) => {
+      if (payload.groupId === gid) {
+        setBattleBoard((prev) => {
+          const others = prev.filter((p) => p.displayName !== payload.displayName);
+          return [...others, { displayName: payload.displayName, scorePoints: payload.scorePoints, correctCount: payload.correctCount }]
+            .sort((a, b) => b.scorePoints - a.scorePoints);
+        });
+      }
+    });
+
     conn
       .start()
       .then(() => {
@@ -258,6 +293,89 @@ export default function GroupsHub({
     }, 1000);
     return () => clearInterval(timer);
   }, [pomoRunning]);
+
+  // Live Quiz Battle per-question countdown
+  useEffect(() => {
+    if (!battle || battleDone || battlePicked !== null) return;
+    if (battleSecLeft <= 0) {
+      handleBattlePick(-1);
+      return;
+    }
+    const t = setInterval(() => setBattleSecLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battle, battleDone, battlePicked, battleSecLeft]);
+
+  async function handleStartBattle() {
+    if (!activeGroup) return;
+    setBusyAction("battle");
+    try {
+      const started = await api.startGroupBattle(activeGroup.summary.id);
+      setBattle(started);
+      setBattleIdx(0);
+      setBattleSecLeft(started.secondsPerQuestion || 15);
+      setBattleScore(0);
+      setBattleCorrect(0);
+      setBattlePicked(null);
+      setBattleDone(false);
+      setBattleBoard([{ displayName, scorePoints: 0, correctCount: 0 }]);
+      setActiveTab("battle");
+      showToast("⚔️ Đấu trường 5 câu tốc độ đã bắt đầu!");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function handleBattlePick(optIdx: number) {
+    if (!battle || battlePicked !== null) return;
+    const q = battle.questions[battleIdx];
+    const isRight = optIdx === q.correctIndex;
+    const speedBonus = isRight ? 100 + battleSecLeft * 10 : 0;
+    const nextScore = battleScore + speedBonus;
+    const nextCorrect = battleCorrect + (isRight ? 1 : 0);
+
+    setBattlePicked(optIdx);
+    setBattleScore(nextScore);
+    setBattleCorrect(nextCorrect);
+
+    if (activeGroup && hubRef.current && connected) {
+      hubRef.current
+        .invoke("BroadcastBattleScore", activeGroup.summary.id, battle.battleId, displayName, nextScore, nextCorrect)
+        .catch(() => {});
+    } else {
+      setBattleBoard((prev) => {
+        const others = prev.filter((p) => p.displayName !== displayName);
+        return [...others, { displayName, scorePoints: nextScore, correctCount: nextCorrect }]
+          .sort((a, b) => b.scorePoints - a.scorePoints);
+      });
+    }
+  }
+
+  async function handleBattleNext() {
+    if (!battle || !activeGroup) return;
+    if (battleIdx + 1 < battle.questions.length) {
+      setBattleIdx((i) => i + 1);
+      setBattlePicked(null);
+      setBattleSecLeft(battle.secondsPerQuestion || 15);
+      return;
+    }
+    setBattleDone(true);
+    const res = await api.finishGroupBattle(
+      activeGroup.summary.id,
+      battleScore,
+      battleCorrect,
+      battle.questions.length
+    );
+    if (res.broadcastMessage) {
+      setMessages((prev) =>
+        prev.some((m) => m.id === res.broadcastMessage!.id) ? prev : [...prev, res.broadcastMessage!]
+      );
+    }
+    showToast(res.message);
+    await openGroup(activeGroup.summary.id);
+    await refreshGroupList();
+    onStreakUpdated?.();
+  }
 
   // Broadcast focus status to SignalR when Pomodoro starts/stops
   useEffect(() => {
@@ -841,10 +959,11 @@ export default function GroupsHub({
                   </div>
                 </div>
 
-                {/* 4 WORKSPACE TABS */}
+                {/* 5 WORKSPACE TABS */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {[
                     { id: "chat" as GroupTab, label: "Thảo luận & Đố nhanh", icon: MessageSquare, badge: messages.length },
+                    { id: "battle" as GroupTab, label: "Đấu trường Trực tiếp", icon: Swords, badge: battle && !battleDone ? "LIVE" : undefined },
                     { id: "pomodoro" as GroupTab, label: "Phòng Tập trung", icon: Timer, badge: focusingUsers.length || undefined },
                     { id: "decks" as GroupTab, label: "Bộ từ chung", icon: BookOpen, badge: activeGroup.sharedDecks.length },
                     { id: "leaderboard" as GroupTab, label: "Xếp hạng & Điểm danh", icon: Trophy, badge: activeGroup.members.length },
@@ -1139,6 +1258,140 @@ export default function GroupsHub({
                       </button>
                     </form>
                   </div>
+                </div>
+              )}
+
+              {/* ==================== TAB 1B: LIVE QUIZ BATTLE (KAHOOT-STYLE) ==================== */}
+              {activeTab === "battle" && (
+                <div className="p-5 space-y-5">
+                  {!battle ? (
+                    <div className="p-8 rounded-2xl bg-[#1a1b20] border border-[#2c2e36] text-center space-y-4">
+                      <div className="w-14 h-14 mx-auto rounded-2xl bg-[#243451] border border-[#3d5b8c] flex items-center justify-center text-[#8ab4f8]">
+                        <Swords className="w-7 h-7" />
+                      </div>
+                      <div className="space-y-1">
+                        <h3 className="text-lg font-bold text-white">Đấu trường Đố Nhanh Thời Gian Thực (5 câu · 15 giây/câu)</h3>
+                        <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                          Thi phản xạ từ vựng trực tiếp theo ngôn ngữ của nhóm (trả lời càng nhanh điểm càng cao qua SignalR), hoàn thành cộng XP vào bảng xếp hạng tuần!
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busyAction === "battle"}
+                        onClick={handleStartBattle}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        <Swords className="w-4 h-4" />
+                        {busyAction === "battle" ? "Đang tạo trận đấu..." : "Bắt đầu Đấu trường ngay"}
+                      </button>
+                    </div>
+                  ) : battleDone ? (
+                    <div className="p-6 rounded-2xl bg-[#1a1b20] border border-emerald-500/40 text-center space-y-4">
+                      <div className="text-4xl">🏆</div>
+                      <h3 className="text-xl font-extrabold text-white">
+                        Hoàn thành Đấu trường: {battleCorrect}/{battle.questions.length} câu đúng!
+                      </h3>
+                      <div className="text-2xl font-black text-amber-400">{battleScore} điểm tốc độ</div>
+                      <div className="max-w-sm mx-auto space-y-1.5 text-left">
+                        {battleBoard.map((p, idx) => (
+                          <div key={p.displayName} className="px-3.5 py-2 rounded-lg bg-[#141518] border border-[#2c2e36] flex items-center justify-between text-xs">
+                            <span className="font-bold text-white">#{idx + 1} {p.displayName}</span>
+                            <span className="text-amber-400 font-bold">{p.scorePoints} đ ({p.correctCount} đúng)</span>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleStartBattle}
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Swords className="w-4 h-4" /> Đấu ván mới
+                      </button>
+                    </div>
+                  ) : (() => {
+                    const q = battle.questions[battleIdx];
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div className="md:col-span-8 p-5 rounded-2xl bg-[#1a1b20] border border-[#3d5b8c] space-y-4">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="px-2.5 py-1 rounded-lg bg-[#243451] text-[#93b8fa] font-bold">
+                              Câu {battleIdx + 1} / {battle.questions.length}
+                            </span>
+                            <span className={`px-3 py-1 rounded-full font-mono font-extrabold ${battleSecLeft <= 5 ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-300"}`}>
+                              ⏱️ {battleSecLeft}s
+                            </span>
+                          </div>
+
+                          <div className="p-4 rounded-xl bg-[#141518] border border-[#2c2e36] flex items-center justify-between gap-3">
+                            <div>
+                              <div className="text-2xl font-extrabold text-white">{q.word}</div>
+                              {q.phonetic && <div className="text-xs font-mono text-[#8ab4f8] mt-0.5">{q.phonetic}</div>}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => speakText(q.word, q.languageCode, 0.9)}
+                              className="p-2.5 rounded-xl bg-[#243451] hover:bg-[#3b66f5] text-[#93b8fa] hover:text-white cursor-pointer"
+                            >
+                              <Volume2 className="w-5 h-5" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {q.options.map((opt, idx) => {
+                              let cls = "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b7bec] text-zinc-100";
+                              if (battlePicked !== null) {
+                                if (idx === q.correctIndex) cls = "bg-emerald-500/20 border-emerald-500 text-emerald-200";
+                                else if (idx === battlePicked) cls = "bg-rose-500/20 border-rose-500 text-rose-200";
+                                else cls = "bg-[#1e1f24]/50 border-[#2c2e36] text-zinc-500";
+                              }
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  disabled={battlePicked !== null}
+                                  onClick={() => handleBattlePick(idx)}
+                                  className={`p-3.5 rounded-xl border text-left text-xs font-semibold flex items-start gap-2 cursor-pointer disabled:cursor-default ${cls}`}
+                                >
+                                  <span className="w-5 h-5 rounded bg-black/25 flex items-center justify-center font-bold shrink-0">
+                                    {OPTION_LETTERS[idx]}
+                                  </span>
+                                  <span>{opt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {battlePicked !== null && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#2c2e36]">
+                              <span className="text-xs text-zinc-300">💡 {q.explanationVi}</span>
+                              <button
+                                type="button"
+                                onClick={handleBattleNext}
+                                className="px-4 py-2 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold cursor-pointer"
+                              >
+                                {battleIdx + 1 < battle.questions.length ? "Câu tiếp theo →" : "Xem bảng xếp hạng →"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="md:col-span-4 p-4 rounded-2xl bg-[#1a1b20] border border-[#2c2e36] space-y-3">
+                          <div className="text-xs font-bold text-[#8ab4f8] uppercase tracking-wider">
+                            Bảng điểm trực tiếp
+                          </div>
+                          <div className="text-2xl font-black text-amber-400">{battleScore} đ</div>
+                          <div className="space-y-1.5">
+                            {battleBoard.map((p, i) => (
+                              <div key={p.displayName} className="px-3 py-2 rounded-lg bg-[#141518] border border-[#2c2e36] flex items-center justify-between text-xs">
+                                <span className="font-semibold text-white truncate">#{i + 1} {p.displayName}</span>
+                                <span className="text-amber-400 font-bold">{p.scorePoints}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 

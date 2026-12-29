@@ -11,8 +11,17 @@ const beVietnam = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   title: "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
   description:
-    "Nền tảng học tiếng Anh, Trung, Hàn, Đức với 24 bộ từ vựng đủ 6 mức hạng, 9 chế độ học, cách viết chữ Hán từng nét, SRS, Thi thử, Nhóm học và Chuỗi Streak.",
+    "Nền tảng học tiếng Anh, Trung, Hàn, Đức với 24 bộ từ vựng đủ 6 mức hạng, 9 chế độ học, cách viết chữ Hán từng nét, SRS, Thi thử, AI Gia sư, Nhóm học và Chuỗi Streak.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "DVocab",
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('dvocab_theme')||'dark';var r=m==='system'?(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(m==='light'?'light':'dark');document.documentElement.dataset.theme=r;document.documentElement.dataset.themeMode=m;document.documentElement.style.colorScheme=r;}catch(e){}})();`;

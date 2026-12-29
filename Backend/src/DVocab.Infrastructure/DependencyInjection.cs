@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IAiTutorService, OpenAiTutorService>();
         services.AddScoped<IReadingAndExamService, ReadingAndExamService>();
         services.AddScoped<IStudyGroupService, StudyGroupService>();
+        services.AddScoped<IAiStudioService, AiStudioService>();
 
         return services;
     }
@@ -74,6 +75,8 @@ public static class DependencyInjection
         var dbName = uri.AbsolutePath.TrimStart('/');
         var port = uri.Port > 0 ? uri.Port : 5432;
 
-        return $"Host={uri.Host};Port={port};Database={dbName};Username={user};Password={pass};SSL Mode=Prefer;Trust Server Certificate=true";
+        var requireSsl = uri.Query.Contains("sslmode=require", StringComparison.OrdinalIgnoreCase);
+        var sslMode = requireSsl ? "Require" : "Prefer";
+        return $"Host={uri.Host};Port={port};Database={dbName};Username={user};Password={pass};SSL Mode={sslMode};Trust Server Certificate=true";
     }
 }

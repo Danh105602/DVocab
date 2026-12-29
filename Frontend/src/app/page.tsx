@@ -34,6 +34,10 @@ import {
   LayoutList,
   Menu,
   X,
+  Bot,
+  BookMarked,
+  AlertCircle,
+  Sparkles,
 } from "lucide-react";
 import { API_BASE, api, setAuthToken } from "@/lib/api";
 import FlagIcon from "@/components/FlagIcon";
@@ -50,6 +54,14 @@ import AuthModal from "@/components/AuthModal";
 import ThemeToggle from "@/components/ThemeToggle";
 import RoadmapHub from "@/components/RoadmapHub";
 import SkillPracticeHub from "@/components/SkillPracticeHub";
+import AnalyticsDashboard from "@/components/AnalyticsDashboard";
+import AiRoleplayStudio from "@/components/AiRoleplayStudio";
+import GrammarLibrary from "@/components/GrammarLibrary";
+import MistakeNotebook from "@/components/MistakeNotebook";
+import SmartImportModal from "@/components/SmartImportModal";
+import PwaManager from "@/components/PwaManager";
+import { loadMistakes } from "@/lib/mistakes";
+import { getEquippedFrameClass } from "@/lib/cosmetics";
 import {
   LANG_META,
   type LanguageCode,
@@ -71,7 +83,10 @@ type NavSection =
   | "myfolder"
   | "store"
   | "listen_speak"
-  | "pronunciation_writing";
+  | "pronunciation_writing"
+  | "roleplay"
+  | "grammar"
+  | "mistakes";
 
 const LANGUAGE_ORDER: LanguageCode[] = ["en", "zh", "ko", "de"];
 
@@ -111,6 +126,10 @@ export default function HomePage() {
 
   // Modals & errors
   const [showCreateDeck, setShowCreateDeck] = useState(false);
+  const [showSmartImport, setShowSmartImport] = useState(false);
+  const [grammarInitLevel, setGrammarInitLevel] = useState<string | undefined>(undefined);
+  const [mistakeCount, setMistakeCount] = useState(0);
+  const [avatarFrameClass, setAvatarFrameClass] = useState("");
   const [showAuth, setShowAuth] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [oauthToast, setOauthToast] = useState<string | null>(null);
@@ -172,6 +191,17 @@ export default function HomePage() {
       }
     }
     loadAll();
+
+    const syncMistakes = () => setMistakeCount(loadMistakes().length);
+    const syncFrame = () => setAvatarFrameClass(getEquippedFrameClass());
+    syncMistakes();
+    syncFrame();
+    window.addEventListener("dvocab:mistakes-updated", syncMistakes);
+    window.addEventListener("dvocab:frame-updated", syncFrame);
+    return () => {
+      window.removeEventListener("dvocab:mistakes-updated", syncMistakes);
+      window.removeEventListener("dvocab:frame-updated", syncFrame);
+    };
   }, [loadAll]);
 
   function refreshProgress() {
@@ -307,9 +337,12 @@ export default function HomePage() {
     { id: "store", label: "Cửa hàng", icon: Store },
   ];
 
-  const skillNav: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  const skillNav: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: "listen_speak", label: "Nghe chép & Nói theo", icon: Headphones },
     { id: "pronunciation_writing", label: "Phát âm & chữ viết", icon: AudioLines },
+    { id: "roleplay", label: "AI Hội thoại Nhập vai", icon: Bot },
+    { id: "grammar", label: "Thư viện Ngữ pháp", icon: BookMarked },
+    { id: "mistakes", label: "Sổ tay Lỗi sai", icon: AlertCircle, badge: mistakeCount },
   ];
 
   const sectionLabel: Record<NavSection, string> = {
@@ -323,6 +356,9 @@ export default function HomePage() {
     store: "Cửa hàng",
     listen_speak: "Nghe chép & Nói theo",
     pronunciation_writing: "Phát âm & chữ viết",
+    roleplay: "AI Hội thoại Nhập vai",
+    grammar: "Thư viện Ngữ pháp",
+    mistakes: "Sổ tay Lỗi sai",
   };
 
   return (
@@ -419,14 +455,21 @@ export default function HomePage() {
                   type="button"
                   onClick={() => navigateSection(item.id)}
                   title={sidebarCollapsed ? item.label : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-all cursor-pointer ${
                     active
                       ? "bg-[#243451] text-[#8ab4f8] border border-[#3d5b8c]"
                       : "text-zinc-300 hover:bg-[#2a2c33] hover:text-white border border-transparent"
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px] shrink-0" />
-                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  </div>
+                  {!sidebarCollapsed && item.badge != null && item.badge > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-[11px] font-bold">
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -449,11 +492,11 @@ export default function HomePage() {
                 <img
                   src={user.avatarUrl}
                   alt={user.displayName}
-                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                  className={`w-5 h-5 rounded-full object-cover shrink-0 ${avatarFrameClass}`}
                 />
               ) : (
                 <span
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0"
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${avatarFrameClass}`}
                   style={{ backgroundColor: user.avatarColor }}
                 >
                   {user.displayName.slice(0, 1).toUpperCase()}
@@ -533,8 +576,9 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Right Compact Status (Theme, Streak, Gems, Create Deck) */}
+          {/* Right Compact Status (PWA, Theme, Streak, Gems, Create Deck) */}
           <div className="flex items-center gap-2">
+            <PwaManager />
             <ThemeToggle variant="compact" />
             {streak && (
               <button
@@ -634,6 +678,9 @@ export default function HomePage() {
                   </button>
                 </div>
               )}
+
+              {/* Analytics Dashboard: 16-week Heatmap, 4-Skill Radar & Cert Predictor */}
+              <AnalyticsDashboard onNavigate={(target) => navigateSection(target)} />
 
               {/* Quick Language Folders */}
               <div className="space-y-3">
@@ -1150,6 +1197,11 @@ export default function HomePage() {
                 setSectionLangFilter(lang);
                 setSection("exams");
               }}
+              onOpenGrammar={(lang, level) => {
+                setSectionLangFilter(lang);
+                setGrammarInitLevel(level);
+                setSection("grammar");
+              }}
               onStartGlobalSrs={startGlobalSrs}
             />
           )}
@@ -1185,13 +1237,22 @@ export default function HomePage() {
                     Các bộ từ vựng bạn tự biên soạn hoặc sao chép về để học riêng.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateDeck(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-sm font-semibold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" /> Tạo bộ từ mới
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSmartImport(true)}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#243451] hover:bg-[#3b66f5] border border-[#3d5b8c] text-[#93b8fa] hover:text-white text-sm font-semibold cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" /> Nhập thông minh (Đoạn văn / CSV)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateDeck(true)}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Tạo bộ từ mới
+                  </button>
+                </div>
               </div>
 
               {myCustomDecks.length === 0 ? (
@@ -1248,11 +1309,40 @@ export default function HomePage() {
               onOpenDeck={(deckId, mode) => openDeck(deckId, mode)}
             />
           )}
+
+          {/* ==================== 11. AI HỘI THOẠI NHẬP VAI ==================== */}
+          {section === "roleplay" && (
+            <AiRoleplayStudio
+              initialLanguage={user?.activeLanguageCode || "en"}
+              onStreakUpdated={refreshProgress}
+            />
+          )}
+
+          {/* ==================== 12. THƯ VIỆN NGỮ PHÁP ==================== */}
+          {section === "grammar" && (
+            <GrammarLibrary
+              initialLanguage={sectionLangFilter === "all" ? (user?.activeLanguageCode || "en") : sectionLangFilter}
+              initialLevel={grammarInitLevel}
+              onStreakUpdated={refreshProgress}
+            />
+          )}
+
+          {/* ==================== 13. SỔ TAY LỖI SAI ==================== */}
+          {section === "mistakes" && <MistakeNotebook />}
         </main>
       </div>
 
       {showCreateDeck && (
         <CreateDeckModal onClose={() => setShowCreateDeck(false)} onCreated={loadAll} />
+      )}
+      {showSmartImport && (
+        <SmartImportModal
+          onClose={() => setShowSmartImport(false)}
+          onDeckCreated={(deckId) => {
+            loadAll();
+            openDeck(deckId, null);
+          }}
+        />
       )}
       {showAuth && (
         <AuthModal

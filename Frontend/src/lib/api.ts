@@ -1,5 +1,8 @@
 import type {
+  AnalyticsOverviewDto,
+  ClaimQuestResponse,
   CompleteSessionResponse,
+  EssayRubricResponse,
   ExamAttemptSummaryDto,
   ExamDetailDto,
   ExamResultDto,
@@ -8,9 +11,12 @@ import type {
   GroupMessageDto,
   GroupQuizAnswerResultDto,
   LanguageDto,
+  LiveBattleStartResponse,
   OAuthProviderStatusDto,
   PronunciationAssessResponse,
   ReadingPassageDto,
+  RoleplayTurnResponse,
+  SmartVocabExtractResponse,
   SrsDashboardDto,
   SrsReviewResponse,
   StreakSummaryDto,
@@ -369,5 +375,61 @@ export const api = {
     request<GroupQuizAnswerResultDto>(`/api/groups/${groupId}/quiz-answer`, {
       method: "POST",
       body: JSON.stringify({ messageId, selectedIndex }),
+    }),
+  startGroupBattle: (groupId: string) =>
+    request<LiveBattleStartResponse>(`/api/groups/${groupId}/battle/start`, {
+      method: "POST",
+    }),
+  finishGroupBattle: (
+    groupId: string,
+    scorePoints: number,
+    correctCount: number,
+    totalQuestions: number
+  ) =>
+    request<GroupActionResultDto>(`/api/groups/${groupId}/battle/finish`, {
+      method: "POST",
+      body: JSON.stringify({ scorePoints, correctCount, totalQuestions }),
+    }),
+
+  // AI Studio, Analytics, Quests & Smart Import
+  roleplayReply: (payload: {
+    languageCode: string;
+    scenarioId: string;
+    scenarioTitle: string;
+    levelTag: string;
+    userMessage: string;
+    turnIndex: number;
+  }) =>
+    request<RoleplayTurnResponse>("/api/ai-studio/roleplay", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  gradeEssayRubric: (payload: {
+    languageCode: string;
+    examSystem: string;
+    levelTag: string;
+    promptTitle: string;
+    essayText: string;
+  }) =>
+    request<EssayRubricResponse>("/api/ai-studio/grade-essay", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  extractVocabSmart: (payload: {
+    languageCode: string;
+    rawText: string;
+    mode: "article" | "csv";
+    createDeck: boolean;
+    deckTitle?: string;
+  }) =>
+    request<SmartVocabExtractResponse>("/api/ai-studio/extract-vocab", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getAnalytics: () => request<AnalyticsOverviewDto>("/api/ai-studio/analytics"),
+  claimQuest: (questId: string, rewardGems: number, rewardXp: number) =>
+    request<ClaimQuestResponse>("/api/ai-studio/claim-quest", {
+      method: "POST",
+      body: JSON.stringify({ questId, rewardGems, rewardXp }),
     }),
 };

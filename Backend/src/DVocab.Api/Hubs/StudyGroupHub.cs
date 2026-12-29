@@ -83,6 +83,18 @@ public class StudyGroupHub : Hub
         });
     }
 
+    public async Task BroadcastBattleScore(string groupId, string battleId, string displayName, int scorePoints, int correctCount)
+    {
+        await Clients.Group($"group-{groupId}").SendAsync("BattleScoreUpdated", new
+        {
+            groupId,
+            battleId,
+            displayName = string.IsNullOrWhiteSpace(displayName) ? "Học viên" : displayName,
+            scorePoints,
+            correctCount
+        });
+    }
+
     public async Task SendGroupMessage(string groupId, string content, Guid? userId = null, Guid? sharedDeckId = null)
     {
         if (!Guid.TryParse(groupId, out var gid) || string.IsNullOrWhiteSpace(content)) return;

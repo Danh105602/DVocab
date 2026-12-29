@@ -26,7 +26,9 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
+import { recordMistake } from "@/lib/mistakes";
 import FlagIcon from "./FlagIcon";
+import EssayGraderStudio from "./EssayGraderStudio";
 import {
   LANG_META,
   type ExamAttemptSummaryDto,
@@ -413,6 +415,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
   const [genCount, setGenCount] = useState<number>(15);
   const [paperSearch, setPaperSearch] = useState("");
   const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
+  const [lobbyMode, setLobbyMode] = useState<"mock" | "essay">("mock");
   const [audioRate, setAudioRate] = useState<number>(0.95);
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
 
@@ -571,6 +574,19 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
       const res = await api.submitExam(activeExam.summary.id, answers, elapsed);
       setResult(res);
       setSectionFilter("all");
+      // Auto-save wrong answers into Mistake Notebook
+      for (const d of res.details) {
+        if (!d.isCorrect) {
+          recordMistake({
+            languageCode: activeExam.summary.languageCode,
+            source: "exam",
+            prompt: `[${activeExam.summary.levelTag}] ${d.prompt}`,
+            yourAnswer: d.userAnswer || "(Bỏ trống)",
+            correctAnswer: d.correctAnswer,
+            explanationVi: d.explanationVi,
+          });
+        }
+      }
       onStreakUpdated();
       api.getExams(selectedLang).then(setAllLangExams).catch(() => {});
       api.getExamAttempts().then(setAttempts).catch(() => {});
@@ -1131,6 +1147,36 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                   </div>
                 )}
 
+                {/* Visual Picture Scene Card for Beginner Levels (HSK 1–2 / TOPIK 1 / A1) */}
+                {["HSK 1", "HSK 2", "TOPIK 1", "A1"].includes(activeExam.summary.levelTag) &&
+                  (currentQ.section === "Listening" || currentQ.section === "Reading") && (() => {
+                    const txt = `${currentQ.prompt} ${currentQ.audioText || ""} ${currentQ.passageExcerpt || ""}`.toLowerCase();
+                    const scene =
+                      /(time|clock|点|分|시|uhr|giờ|morning|sáng)/.test(txt)
+                        ? { icon: "🕒", title: "Ngữ cảnh Thời gian & Lịch hẹn", desc: "Chú ý giờ, buổi trong ngày và mốc thời gian trong hội thoại", bg: "from-sky-500/20 to-indigo-500/15" }
+                        : /(coffee|tea|drink|food|eat|茶|菜|饭|먹|커피|kaffee|essen|quán|ăn|uống)/.test(txt)
+                        ? { icon: "☕", title: "Ngữ cảnh Quán ăn & Đồ uống", desc: "Quan sát món ăn, số lượng, giá tiền và yêu cầu gọi món", bg: "from-amber-500/20 to-orange-500/15" }
+                        : /(train|bus|airport|station|ticket|火车|飞机|地铁|역|지하철|zug|bahnhof|ga|tàu|xe)/.test(txt)
+                        ? { icon: "🚄", title: "Ngữ cảnh Di chuyển & Nhà ga", desc: "Chú ý phương tiện, tuyến đường và điểm đến được nhắc tới", bg: "from-emerald-500/20 to-teal-500/15" }
+                        : /(buy|price|shop|yuan|won|euro|买|块|钱|얼마|가격|kaufen|euro|mua|giá)/.test(txt)
+                        ? { icon: "🛍️", title: "Ngữ cảnh Mua sắm & Thanh toán", desc: "Tập trung vào con số, đơn vị tiền tệ và món đồ cần mua", bg: "from-pink-500/20 to-rose-500/15" }
+                        : { icon: "📖", title: "Ngữ cảnh Đời sống & Học tập", desc: "Hình ảnh minh họa chuẩn dạng đề sơ cấp HSK 1–2 / TOPIK 1 / A1", bg: "from-indigo-500/20 to-violet-500/15" };
+                    return (
+                      <div className={`p-4 rounded-xl bg-gradient-to-r ${scene.bg} border border-white/10 flex items-center gap-4`}>
+                        <div className="w-14 h-14 rounded-2xl bg-[#141518]/75 border border-white/10 flex items-center justify-center text-3xl shrink-0">
+                          {scene.icon}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-[#93b8fa] uppercase tracking-wider">
+                            Tranh minh họa câu hỏi sơ cấp ({activeExam.summary.levelTag})
+                          </div>
+                          <div className="text-sm font-bold text-white mt-0.5">{scene.title}</div>
+                          <div className="text-xs text-zinc-300 mt-0.5">{scene.desc}</div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                 <p className={`font-semibold text-white whitespace-pre-line ${promptTextSize}`}>
                   {currentQ.prompt}
                 </p>
@@ -1283,23 +1329,53 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
           </p>
         </div>
 
-        {/* Top Font Size Selector matching chinesetest.online */}
-        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-[#1e1f24] border border-[#2c2e36] px-3 py-1.5 rounded-xl">
-          <span>Chọn cỡ chữ:</span>
-          {(["sm", "md", "lg"] as const).map((sz, i) => (
+        {/* Top Font Size Selector + Exam Mode Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center p-1 rounded-xl bg-[#1e1f24] border border-[#2c2e36]">
             <button
-              key={sz}
               type="button"
-              onClick={() => setFontSize(sz)}
-              className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                fontSize === sz ? "bg-[#3b66f5] text-white" : "text-zinc-300 hover:text-white"
+              onClick={() => setLobbyMode("mock")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                lobbyMode === "mock" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
-              {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+              📝 Đề thi Trắc nghiệm (72 bộ)
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setLobbyMode("essay")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                lobbyMode === "essay" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              ✍️ Thi Viết luận AI Rubric
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-[#1e1f24] border border-[#2c2e36] px-3 py-1.5 rounded-xl">
+            <span>Cỡ chữ:</span>
+            {(["sm", "md", "lg"] as const).map((sz, i) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => setFontSize(sz)}
+                className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                  fontSize === sz ? "bg-[#3b66f5] text-white" : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {lobbyMode === "essay" && (
+        <EssayGraderStudio initialLanguage={selectedLang} onStreakUpdated={onStreakUpdated} />
+      )}
+
+      {lobbyMode === "mock" && (
+      <>
 
       {/* STEP 1: CHOOSE LANGUAGE */}
       <div className="space-y-2.5">
@@ -1608,6 +1684,8 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
             ))}
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

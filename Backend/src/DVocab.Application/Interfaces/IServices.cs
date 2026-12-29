@@ -74,4 +74,15 @@ public interface IStudyGroupService
     Task<GroupActionResultDto> CompletePomodoroAsync(Guid userId, Guid groupId, PomodoroCompleteRequest request);
     Task<GroupActionResultDto> CreateQuizChallengeAsync(Guid userId, Guid groupId);
     Task<GroupQuizAnswerResultDto?> AnswerQuizChallengeAsync(Guid userId, Guid groupId, GroupQuizAnswerRequest request);
+    Task<LiveBattleStartResponse?> StartLiveBattleAsync(Guid userId, Guid groupId);
+    Task<GroupActionResultDto> FinishLiveBattleAsync(Guid userId, Guid groupId, LiveBattleFinishRequest request);
+}
+
+public interface IAiStudioService
+{
+    Task<RoleplayTurnResponse> ReplyRoleplayAsync(Guid userId, RoleplayTurnRequest request);
+    Task<EssayRubricResponse> GradeEssayAsync(Guid userId, EssayRubricRequest request);
+    Task<SmartVocabExtractResponse> ExtractVocabularyAsync(Guid userId, SmartVocabExtractRequest request);
+    Task<AnalyticsOverviewDto> GetAnalyticsOverviewAsync(Guid userId);
+    Task<ClaimQuestResponse> ClaimQuestRewardAsync(Guid userId, ClaimQuestRequest request);
 }

@@ -136,4 +136,24 @@ public class GroupsController : ApiControllerBase
         var res = await _groups.AnswerQuizChallengeAsync(userId, groupId, request);
         return res is null ? NotFound() : Ok(res);
     }
+
+    [HttpPost("{groupId:guid}/battle/start")]
+    public async Task<ActionResult<LiveBattleStartResponse>> StartLiveBattle(Guid groupId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var battle = await _groups.StartLiveBattleAsync(userId, groupId);
+        if (battle is null) return BadRequest(new { message = "Chưa đủ từ vựng để tạo đấu trường." });
+        await _hub.Clients.Group($"group-{groupId}").SendAsync("BattleStarted", battle);
+        return Ok(battle);
+    }
+
+    [HttpPost("{groupId:guid}/battle/finish")]
+    public async Task<ActionResult<GroupActionResultDto>> FinishLiveBattle(Guid groupId, [FromBody] LiveBattleFinishRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.FinishLiveBattleAsync(userId, groupId, request);
+        if (res.BroadcastMessage is not null)
+            await _hub.Clients.Group($"group-{groupId}").SendAsync("ReceiveGroupMessage", res.BroadcastMessage);
+        return Ok(res);
+    }
 }
