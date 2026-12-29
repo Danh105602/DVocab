@@ -18,6 +18,11 @@ import {
   History,
   ArrowLeft,
   ChevronRight,
+  ChevronLeft,
+  ShieldAlert,
+  FileCheck2,
+  Info,
+  Search,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
@@ -36,6 +41,284 @@ interface Props {
   activeLanguage: LanguageCode | "all";
   onStreakUpdated: () => void;
 }
+
+interface OfficialSpec {
+  certFull: string;
+  totalOfficialQuestions: string;
+  officialDuration: string;
+  passRule: string;
+  parts: { skill: string; detail: string; time: string; points: string }[];
+}
+
+const OFFICIAL_SPECS: Record<string, OfficialSpec> = {
+  // ===== HSK 1–6 (Hanban / ChineseTest.cn exact structure) =====
+  "zh:HSK 1": {
+    certFull: "汉语水平考试 HSK (Cấp độ 1)",
+    totalOfficialQuestions: "40 câu (150 từ cốt lõi)",
+    officialDuration: "~40 phút (gồm 3p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 120 / 200 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "20 câu · 4 phần (5 câu/phần)", time: "~15 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "20 câu · 4 phần (5 câu/phần)", time: "17 phút", points: "100 điểm" },
+    ],
+  },
+  "zh:HSK 2": {
+    certFull: "汉语水平考试 HSK (Cấp độ 2)",
+    totalOfficialQuestions: "60 câu (300 từ)",
+    officialDuration: "~50 phút (gồm 3p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 120 / 200 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "35 câu · 4 phần (10/10/10/5 câu)", time: "~25 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "25 câu · 4 phần (5/5/5/10 câu)", time: "22 phút", points: "100 điểm" },
+    ],
+  },
+  "zh:HSK 3": {
+    certFull: "汉语水平考试 HSK (Cấp độ 3)",
+    totalOfficialQuestions: "80 câu (600 từ)",
+    officialDuration: "~85 phút (gồm 5p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 180 / 300 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "40 câu · 4 phần (10 câu/phần)", time: "~35 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "30 câu · 3 phần (10 câu/phần)", time: "30 phút", points: "100 điểm" },
+      { skill: "Viết (书写)", detail: "10 câu · 2 phần (连词成句 & điền Hán tự)", time: "15 phút", points: "100 điểm" },
+    ],
+  },
+  "zh:HSK 4": {
+    certFull: "汉语水平考试 HSK (Cấp độ 4)",
+    totalOfficialQuestions: "100 câu (1.200 từ)",
+    officialDuration: "~100 phút (gồm 5p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 180 / 300 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "45 câu · 3 phần (10/15/20 câu)", time: "~30 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "40 câu · 3 phần (10/10/20 câu)", time: "40 phút", points: "100 điểm" },
+      { skill: "Viết (书写)", detail: "15 câu · Phần 1 (10 câu/40đ) + Phần 2 (5 câu/60đ)", time: "25 phút", points: "100 điểm" },
+    ],
+  },
+  "zh:HSK 5": {
+    certFull: "汉语水平考试 HSK (Cấp độ 5)",
+    totalOfficialQuestions: "100 câu (2.500 từ)",
+    officialDuration: "~125 phút (gồm 5p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 180 / 300 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "45 câu · 2 phần (20/25 câu)", time: "~30 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "45 câu · 3 phần (15/10/20 câu)", time: "45 phút", points: "100 điểm" },
+      { skill: "Viết (书写)", detail: "10 câu · Phần 1 (8 câu) + 2 bài luận ngắn", time: "40 phút", points: "100 điểm" },
+    ],
+  },
+  "zh:HSK 6": {
+    certFull: "汉语水平考试 HSK (Cấp độ 6)",
+    totalOfficialQuestions: "101 câu (5.000+ từ)",
+    officialDuration: "~135 phút (gồm 5p tô phiếu & 5p điền thông tin)",
+    passRule: "Đạt ≥ 180 / 300 điểm (60%)",
+    parts: [
+      { skill: "Nghe hiểu (听力)", detail: "50 câu · 3 phần (15/15/20 câu)", time: "~35 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (阅读)", detail: "50 câu · 4 phần (找语病, điền từ, đọc sâu)", time: "50 phút", points: "100 điểm" },
+      { skill: "Viết tóm tắt (缩写)", detail: "1 bài đọc 1.000 chữ trong 10p & tóm tắt ~400 chữ", time: "45 phút", points: "100 điểm" },
+    ],
+  },
+
+  // ===== CAMBRIDGE / IELTS A1–C2 =====
+  "en:A1": {
+    certFull: "Cambridge CEFR A1 Foundation",
+    totalOfficialQuestions: "35 câu cơ bản",
+    officialDuration: "~60 phút chuẩn",
+    passRule: "Đạt ≥ 65%",
+    parts: [
+      { skill: "Listening", detail: "Hội thoại ngắn, số đếm & chỉ đường cơ bản", time: "20 phút", points: "35%" },
+      { skill: "Reading & Vocabulary", detail: "Biển báo, tin nhắn ngắn & từ vựng thiết yếu", time: "25 phút", points: "40%" },
+      { skill: "Writing", detail: "Hoàn thành câu & tin nhắn đơn giản", time: "15 phút", points: "25%" },
+    ],
+  },
+  "en:A2": {
+    certFull: "Cambridge A2 Key (KET)",
+    totalOfficialQuestions: "57 câu (3 phần thi)",
+    officialDuration: "~100 phút chuẩn",
+    passRule: "Đạt ≥ 120 / 150 (Cambridge Scale)",
+    parts: [
+      { skill: "Reading & Writing", detail: "7 phần (32 câu): Biển báo, Cloze, Email & Story", time: "60 phút", points: "50%" },
+      { skill: "Listening", detail: "5 phần (25 câu): Hội thoại ngắn & thông báo", time: "30 phút", points: "25%" },
+      { skill: "Speaking", detail: "Phỏng vấn & thảo luận cặp đôi", time: "8–10 phút", points: "25%" },
+    ],
+  },
+  "en:B1": {
+    certFull: "Cambridge B1 Preliminary (PET)",
+    totalOfficialQuestions: "60+ câu (4 kỹ năng)",
+    officialDuration: "~135 phút chuẩn",
+    passRule: "Đạt ≥ 140 / 170 (Cambridge Scale)",
+    parts: [
+      { skill: "Reading", detail: "6 phần (32 câu): Matching, Gapped text, Cloze", time: "45 phút", points: "25%" },
+      { skill: "Writing", detail: "2 bài viết (Email ~100 từ + Article/Story)", time: "45 phút", points: "25%" },
+      { skill: "Listening", detail: "4 phần (25 câu): Hội thoại, phỏng vấn & độc thoại", time: "30 phút", points: "25%" },
+    ],
+  },
+  "en:B2": {
+    certFull: "IELTS 6.5 / Cambridge B2 First (FCE)",
+    totalOfficialQuestions: "80 câu (IELTS) / 52 câu (FCE)",
+    officialDuration: "~165 phút chuẩn",
+    passRule: "IELTS Band ≥ 6.5 hoặc FCE ≥ 160",
+    parts: [
+      { skill: "Listening", detail: "4 phần (40 câu IELTS): Hội thoại học thuật & bài giảng", time: "30 phút", points: "Band 0–9" },
+      { skill: "Reading & Use of English", detail: "3 bài đọc học thuật (40 câu) · Inference & Cloze", time: "60 phút", points: "Band 0–9" },
+      { skill: "Writing", detail: "Task 1 (Biểu đồ/Báo cáo) + Task 2 (Bài luận 250 từ)", time: "60 phút", points: "Band 0–9" },
+    ],
+  },
+  "en:C1": {
+    certFull: "IELTS 8.0 / Cambridge C1 Advanced (CAE)",
+    totalOfficialQuestions: "80 câu học thuật cao cấp",
+    officialDuration: "~175 phút chuẩn",
+    passRule: "IELTS Band ≥ 7.5–8.0 hoặc CAE ≥ 180",
+    parts: [
+      { skill: "Listening", detail: "Bài giảng chuyên sâu, tranh luận học thuật & hàm ý", time: "40 phút", points: "Band 0–9" },
+      { skill: "Reading & Use of English", detail: "Đọc báo kinh tế/khoa học, Lexical Cloze & Inversion", time: "60 phút", points: "Band 0–9" },
+      { skill: "Writing", detail: "Academic Hedging, Essay lập luận đa chiều", time: "60 phút", points: "Band 0–9" },
+    ],
+  },
+  "en:C2": {
+    certFull: "Cambridge C2 Proficiency (CPE)",
+    totalOfficialQuestions: "Chuẩn bản xứ cao nhất CEFR",
+    officialDuration: "~220 phút chuẩn",
+    passRule: "Đạt ≥ 200 / 230 (Cambridge Scale)",
+    parts: [
+      { skill: "Reading & Use of English", detail: "7 phần (53 câu): Thành ngữ, sắc thái & tiểu luận", time: "90 phút", points: "40%" },
+      { skill: "Writing", detail: "2 bài viết phân tích & phê bình nâng cao", time: "90 phút", points: "20%" },
+      { skill: "Listening", detail: "4 phần (30 câu): Tranh luận, diễn thuyết bản xứ", time: "40 phút", points: "20%" },
+    ],
+  },
+
+  // ===== TOPIK I & II (NIIED exact structure) =====
+  "ko:TOPIK 1": {
+    certFull: "한국어능력시험 TOPIK I (Cấp 1)",
+    totalOfficialQuestions: "70 câu (Nghe 30 + Đọc 40)",
+    officialDuration: "100 phút liên tục",
+    passRule: "Đạt Cấp 1: ≥ 80 / 200 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "30 câu · Hội thoại ngắn, chọn câu tiếp nối (이어질 말)", time: "40 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "40 câu · Biển báo, chủ đề đoạn văn & thông tin chi tiết", time: "60 phút", points: "100 điểm" },
+    ],
+  },
+  "ko:TOPIK 2": {
+    certFull: "한국어능력시험 TOPIK I (Cấp 2)",
+    totalOfficialQuestions: "70 câu (Nghe 30 + Đọc 40)",
+    officialDuration: "100 phút liên tục",
+    passRule: "Đạt Cấp 2: ≥ 140 / 200 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "30 câu · Lý do, địa điểm, hành động tiếp theo", time: "40 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "40 câu · Tin nhắn, quảng cáo, đoạn văn đời sống", time: "60 phút", points: "100 điểm" },
+    ],
+  },
+  "ko:TOPIK 3": {
+    certFull: "한국어능력시험 TOPIK II (Cấp 3)",
+    totalOfficialQuestions: "104 câu (Nghe 50 + Viết 4 + Đọc 50)",
+    officialDuration: "180 phút (2 ca thi)",
+    passRule: "Đạt Cấp 3: ≥ 120 / 300 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "50 câu · Phỏng vấn, bản tin ngắn & hội thoại công sở", time: "60 phút", points: "100 điểm" },
+      { skill: "Viết (쓰기)", detail: "4 câu · Câu 51–52 điền câu, Câu 53 biểu đồ, Câu 54 luận", time: "50 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "50 câu · Sắp xếp thứ tự (가)(나)(다)(라), ngữ pháp", time: "70 phút", points: "100 điểm" },
+    ],
+  },
+  "ko:TOPIK 4": {
+    certFull: "한국어능력시험 TOPIK II (Cấp 4)",
+    totalOfficialQuestions: "104 câu (Nghe 50 + Viết 4 + Đọc 50)",
+    officialDuration: "180 phút (2 ca thi)",
+    passRule: "Đạt Cấp 4: ≥ 150 / 300 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "50 câu · Tin tức thời sự, phỏng vấn chuyên gia", time: "60 phút", points: "100 điểm" },
+      { skill: "Viết (쓰기)", detail: "Trọng tâm mô tả biểu đồ Câu 53 (200–300 chữ)", time: "50 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "50 câu · Tiêu đề báo (25–27번), nội dung khớp", time: "70 phút", points: "100 điểm" },
+    ],
+  },
+  "ko:TOPIK 5": {
+    certFull: "한국어능력시험 TOPIK II (Cấp 5)",
+    totalOfficialQuestions: "104 câu (Nghe 50 + Viết 4 + Đọc 50)",
+    officialDuration: "180 phút (2 ca thi)",
+    passRule: "Đạt Cấp 5: ≥ 190 / 300 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "50 câu · Diễn thuyết xã hội, kinh tế & văn hóa", time: "60 phút", points: "100 điểm" },
+      { skill: "Viết (쓰기)", detail: "Bài luận nghị luận Câu 54 (600–700 chữ)", time: "50 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "50 câu · Thái độ tác giả (화자의 태도), quán dụng ngữ", time: "70 phút", points: "100 điểm" },
+    ],
+  },
+  "ko:TOPIK 6": {
+    certFull: "한국어능력시험 TOPIK II (Cấp 6)",
+    totalOfficialQuestions: "104 câu (Nghe 50 + Viết 4 + Đọc 50)",
+    officialDuration: "180 phút (2 ca thi)",
+    passRule: "Đạt Cấp 6: ≥ 230 / 300 điểm",
+    parts: [
+      { skill: "Nghe hiểu (듣기)", detail: "50 câu · Tranh luận chuyên sâu & tài liệu học thuật", time: "60 phút", points: "100 điểm" },
+      { skill: "Viết (쓰기)", detail: "Nghị luận học thuật Câu 54 chuẩn văn viết cao cấp", time: "50 phút", points: "100 điểm" },
+      { skill: "Đọc hiểu (읽기)", detail: "50 câu · Tứ tự thành ngữ Hán-Hàn, phê bình chuyên ngành", time: "70 phút", points: "100 điểm" },
+    ],
+  },
+
+  // ===== GOETHE-ZERTIFIKAT A1–C2 =====
+  "de:A1": {
+    certFull: "Goethe-Zertifikat A1: Start Deutsch 1",
+    totalOfficialQuestions: "4 kỹ năng chuẩn Goethe-Institut",
+    officialDuration: "~80 phút (Viết 65p + Nói 15p)",
+    passRule: "Đạt ≥ 60 / 100 điểm (60%)",
+    parts: [
+      { skill: "Hören (Nghe)", detail: "3 phần (15 câu): Hội thoại ngắn, loa nhà ga, tin nhắn thoại", time: "20 phút", points: "25 điểm" },
+      { skill: "Lesen (Đọc)", detail: "3 phần (15 câu): Email ngắn, quảng cáo, biển báo công cộng", time: "25 phút", points: "25 điểm" },
+      { skill: "Schreiben (Viết)", detail: "2 phần: Điền biểu mẫu & viết email ~30 từ", time: "20 phút", points: "25 điểm" },
+    ],
+  },
+  "de:A2": {
+    certFull: "Goethe-Zertifikat A2",
+    totalOfficialQuestions: "4 kỹ năng chuẩn Goethe-Institut",
+    officialDuration: "~105 phút chuẩn",
+    passRule: "Đạt ≥ 60 / 100 điểm (60%)",
+    parts: [
+      { skill: "Hören (Nghe)", detail: "4 phần (20 câu): Radio, hội thoại đời sống & phỏng vấn", time: "30 phút", points: "25 điểm" },
+      { skill: "Lesen (Đọc)", detail: "4 phần (20 câu): Bài báo ngắn, bảng thông tin, email", time: "30 phút", points: "25 điểm" },
+      { skill: "Schreiben (Viết)", detail: "2 phần: Tin nhắn SMS & email bán trang trọng", time: "30 phút", points: "25 điểm" },
+    ],
+  },
+  "de:B1": {
+    certFull: "Goethe-Zertifikat B1 (Chuẩn Du học nghề / Định cư)",
+    totalOfficialQuestions: "4 mô-đun độc lập chuẩn Goethe",
+    officialDuration: "~180 phút (4 mô-đun)",
+    passRule: "Đạt ≥ 60% mỗi mô-đun",
+    parts: [
+      { skill: "Lesen (Đọc)", detail: "5 phần (30 câu): Blog, báo chí, nội quy & bình luận", time: "65 phút", points: "100 điểm" },
+      { skill: "Hören (Nghe)", detail: "4 phần (30 câu): Bản tin, hướng dẫn, thảo luận radio", time: "40 phút", points: "100 điểm" },
+      { skill: "Schreiben (Viết)", detail: "3 bài: Email bạn bè, nêu quan điểm diễn đàn, thư trang trọng", time: "60 phút", points: "100 điểm" },
+    ],
+  },
+  "de:B2": {
+    certFull: "Goethe-Zertifikat B2",
+    totalOfficialQuestions: "4 mô-đun độc lập chuẩn Goethe",
+    officialDuration: "~195 phút (4 mô-đun)",
+    passRule: "Đạt ≥ 60% mỗi mô-đun",
+    parts: [
+      { skill: "Lesen (Đọc)", detail: "5 phần (30 câu): Báo kinh tế-xã hội, quy định & bình luận", time: "65 phút", points: "100 điểm" },
+      { skill: "Hören (Nghe)", detail: "4 phần (30 câu): Phỏng vấn chuyên gia & tọa đàm", time: "40 phút", points: "100 điểm" },
+      { skill: "Schreiben (Viết)", detail: "2 bài: Bài viết diễn đàn (~150 từ) + Thư công sở/khiếu nại", time: "75 phút", points: "100 điểm" },
+    ],
+  },
+  "de:C1": {
+    certFull: "Goethe-Zertifikat C1 / TestDaF",
+    totalOfficialQuestions: "4 mô-đun học thuật đại học Đức",
+    officialDuration: "~205 phút chuẩn",
+    passRule: "Đạt ≥ 60% (hoặc TDN 4 TestDaF)",
+    parts: [
+      { skill: "Lesen (Đọc)", detail: "4 phần: Văn bản khoa học, Nominalstil & điền từ chuyên sâu", time: "65 phút", points: "100 điểm" },
+      { skill: "Hören (Nghe)", detail: "4 phần: Podcast học thuật, phỏng vấn & bài giảng", time: "40 phút", points: "100 điểm" },
+      { skill: "Schreiben (Viết)", detail: "2 bài: Nghị luận học thuật & tóm tắt báo cáo", time: "75 phút", points: "100 điểm" },
+    ],
+  },
+  "de:C2": {
+    certFull: "Goethe-Zertifikat C2: Großes Deutsches Sprachdiplom (GDS)",
+    totalOfficialQuestions: "Chuẩn cao nhất tiếng Đức",
+    officialDuration: "~210 phút chuẩn",
+    passRule: "Đạt ≥ 60% mỗi mô-đun",
+    parts: [
+      { skill: "Lesen (Đọc)", detail: "4 phần: Tiểu luận Feuilleton, triết học & phân tích sắc thái", time: "80 phút", points: "100 điểm" },
+      { skill: "Hören (Nghe)", detail: "3 phần: Tọa đàm chuyên môn & bình luận báo chí bản xứ", time: "35 phút", points: "100 điểm" },
+      { skill: "Schreiben (Viết)", detail: "Chuyển đổi cấu trúc C2 & viết bài luận phản biện sâu", time: "80 phút", points: "100 điểm" },
+    ],
+  },
+};
 
 const LANG_TRACKS: {
   code: LanguageCode;
@@ -61,12 +344,12 @@ const LANG_TRACKS: {
     name: "Tiếng Trung",
     system: "Chứng chỉ HSK 1 → 6",
     levels: [
-      { tag: "HSK 1", cert: "HSK Cấp 1", desc: "150 từ · Sơ cấp I" },
-      { tag: "HSK 2", cert: "HSK Cấp 2", desc: "300 từ · Sơ cấp II" },
-      { tag: "HSK 3", cert: "HSK Cấp 3", desc: "600 từ · Trung cấp I" },
-      { tag: "HSK 4", cert: "HSK Cấp 4", desc: "1.200 từ · Trung cấp II" },
-      { tag: "HSK 5", cert: "HSK Cấp 5", desc: "2.500 từ · Cao cấp I" },
-      { tag: "HSK 6", cert: "HSK Cấp 6", desc: "5.000 từ · Cao cấp II" },
+      { tag: "HSK 1", cert: "HSK Cấp 1", desc: "40 câu · 150 từ" },
+      { tag: "HSK 2", cert: "HSK Cấp 2", desc: "60 câu · 300 từ" },
+      { tag: "HSK 3", cert: "HSK Cấp 3", desc: "80 câu · 600 từ" },
+      { tag: "HSK 4", cert: "HSK Cấp 4", desc: "100 câu · 1.200 từ" },
+      { tag: "HSK 5", cert: "HSK Cấp 5", desc: "100 câu · 2.500 từ" },
+      { tag: "HSK 6", cert: "HSK Cấp 6", desc: "101 câu · 5.000 từ" },
     ],
   },
   {
@@ -74,12 +357,12 @@ const LANG_TRACKS: {
     name: "Tiếng Hàn",
     system: "Chứng chỉ TOPIK I & II",
     levels: [
-      { tag: "TOPIK 1", cert: "TOPIK I · Cấp 1", desc: "Sơ cấp nền tảng" },
-      { tag: "TOPIK 2", cert: "TOPIK I · Cấp 2", desc: "Sơ cấp hoàn chỉnh" },
-      { tag: "TOPIK 3", cert: "TOPIK II · Cấp 3", desc: "Trung cấp I" },
-      { tag: "TOPIK 4", cert: "TOPIK II · Cấp 4", desc: "Trung cấp II & Công sở" },
-      { tag: "TOPIK 5", cert: "TOPIK II · Cấp 5", desc: "Cao cấp I" },
-      { tag: "TOPIK 6", cert: "TOPIK II · Cấp 6", desc: "Cao cấp II tinh thông" },
+      { tag: "TOPIK 1", cert: "TOPIK I · Cấp 1", desc: "70 câu · Sơ cấp I" },
+      { tag: "TOPIK 2", cert: "TOPIK I · Cấp 2", desc: "70 câu · Sơ cấp II" },
+      { tag: "TOPIK 3", cert: "TOPIK II · Cấp 3", desc: "104 câu · Trung cấp I" },
+      { tag: "TOPIK 4", cert: "TOPIK II · Cấp 4", desc: "104 câu · Trung cấp II" },
+      { tag: "TOPIK 5", cert: "TOPIK II · Cấp 5", desc: "104 câu · Cao cấp I" },
+      { tag: "TOPIK 6", cert: "TOPIK II · Cấp 6", desc: "104 câu · Cao cấp II" },
     ],
   },
   {
@@ -99,28 +382,47 @@ const LANG_TRACKS: {
 
 const SECTION_META: Record<
   ExamQuestionDto["section"],
-  { label: string; icon: React.ComponentType<{ className?: string }>; cls: string }
+  { label: string; partNum: string; icon: React.ComponentType<{ className?: string }>; cls: string }
 > = {
-  Listening: { label: "Nghe hiểu", icon: Headphones, cls: "text-sky-300 bg-sky-500/15 border-sky-500/30" },
-  Vocabulary: { label: "Từ vựng", icon: Layers, cls: "text-indigo-300 bg-indigo-500/15 border-indigo-500/30" },
-  Reading: { label: "Đọc hiểu", icon: BookOpen, cls: "text-emerald-300 bg-emerald-500/15 border-emerald-500/30" },
-  Writing: { label: "Viết / Ngữ pháp", icon: PenTool, cls: "text-amber-300 bg-amber-500/15 border-amber-500/30" },
+  Listening: { label: "Nghe hiểu", partNum: "Phần 1", icon: Headphones, cls: "text-sky-300 bg-sky-500/15 border-sky-500/30" },
+  Vocabulary: { label: "Từ vựng & Ngữ pháp", partNum: "Phần 2", icon: Layers, cls: "text-indigo-300 bg-indigo-500/15 border-indigo-500/30" },
+  Reading: { label: "Đọc hiểu", partNum: "Phần 3", icon: BookOpen, cls: "text-emerald-300 bg-emerald-500/15 border-emerald-500/30" },
+  Writing: { label: "Viết / Diễn đạt", partNum: "Phần 4", icon: PenTool, cls: "text-amber-300 bg-amber-500/15 border-amber-500/30" },
 };
+
+const OPTION_LETTERS = ["A", "B", "C", "D"];
+
+function getExamPartGroup(exam: ExamSummaryDto): 1 | 2 | 3 | 4 {
+  if (exam.examType.includes("Bộ 1") || (!exam.examType.includes("Bộ 2") && !exam.examType.includes("Bộ 3") && !exam.examType.includes("Practice"))) {
+    return 1;
+  }
+  if (exam.examType.includes("Bộ 2")) return 2;
+  if (exam.examType.includes("Bộ 3")) return 3;
+  return 4;
+}
 
 export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
   const [selectedLang, setSelectedLang] = useState<LanguageCode>(
-    activeLanguage === "all" ? "en" : activeLanguage
+    activeLanguage === "all" ? "zh" : activeLanguage
   );
   const currentTrack = useMemo(
     () => LANG_TRACKS.find((t) => t.code === selectedLang) || LANG_TRACKS[0],
     [selectedLang]
   );
   const [selectedLevel, setSelectedLevel] = useState<string>(currentTrack.levels[0].tag);
-  const [genCount, setGenCount] = useState<number>(12);
+  const [genCount, setGenCount] = useState<number>(15);
+  const [paperSearch, setPaperSearch] = useState("");
+  const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
+  const [audioRate, setAudioRate] = useState<number>(0.95);
+  const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
 
   const [allLangExams, setAllLangExams] = useState<ExamSummaryDto[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptSummaryDto[]>([]);
   const [generating, setGenerating] = useState(false);
+
+  // Pre-exam briefing (chinesetest.online quiz landing screen) vs Active Exam Room
+  const [briefingExam, setBriefingExam] = useState<ExamDetailDto | null>(null);
+  const [loadingBriefing, setLoadingBriefing] = useState(false);
 
   // Active Exam Room State
   const [activeExam, setActiveExam] = useState<ExamDetailDto | null>(null);
@@ -134,7 +436,14 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (activeLanguage !== "all") {
+      setSelectedLang(activeLanguage);
+    }
+  }, [activeLanguage]);
+
+  useEffect(() => {
     setSelectedLevel(currentTrack.levels[0].tag);
+    setPaperSearch("");
   }, [currentTrack]);
 
   useEffect(() => {
@@ -158,28 +467,72 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeExam, result, secondsLeft]);
 
-  const levelExams = useMemo(
-    () => allLangExams.filter((e) => e.levelTag === selectedLevel),
-    [allLangExams, selectedLevel]
-  );
+  const levelExams = useMemo(() => {
+    const q = paperSearch.trim().toLowerCase();
+    return allLangExams
+      .filter((e) => e.levelTag === selectedLevel)
+      .filter((e) => !q || e.title.toLowerCase().includes(q) || e.examType.toLowerCase().includes(q))
+      .sort((a, b) => getExamPartGroup(a) - getExamPartGroup(b));
+  }, [allLangExams, selectedLevel, paperSearch]);
+
+  const groupedPapers = useMemo(() => {
+    return [
+      {
+        part: 1,
+        heading: `Phần 1: Bộ đề Chuẩn Quốc tế (${currentTrack.system})`,
+        subtitle: "Đề biên soạn sát cấu trúc gốc (Nghe hiểu · Từ vựng · Đọc hiểu · Viết chuẩn chứng chỉ).",
+        items: levelExams.filter((e) => getExamPartGroup(e) === 1),
+      },
+      {
+        part: 2,
+        heading: "Phần 2: Bộ đề Sưu tầm Thực tế (12 câu · 4 kỹ năng)",
+        subtitle: "Kết hợp đoạn văn bản đời sống, hội thoại thực tế, điền từ ngữ cảnh và câu hỏi đọc hiểu chuẩn.",
+        items: levelExams.filter((e) => getExamPartGroup(e) === 2),
+      },
+      {
+        part: 3,
+        heading: "Phần 3: Bộ đề Thi thử Online Tổng lực (15 câu · 2 bài Đọc hiểu)",
+        subtitle: "Mô phỏng phòng thi online toàn diện kèm 2 văn bản đọc hiểu thực tế và bài nghe chuyên sâu.",
+        items: levelExams.filter((e) => getExamPartGroup(e) === 3),
+      },
+      {
+        part: 4,
+        heading: "Phần 4: Bộ đề Mở rộng Bạn đã tạo",
+        subtitle: "Các bộ đề luyện thêm rút ngẫu nhiên từ kho 21.300+ từ vựng chuẩn của hạng này.",
+        items: levelExams.filter((e) => getExamPartGroup(e) === 4),
+      },
+    ].filter((g) => g.items.length > 0);
+  }, [levelExams, currentTrack.system]);
 
   // Best score per level tag for the selected language
   const bestByLevel = useMemo(() => {
-    const map: Record<string, { score: number; passed: boolean }> = {};
+    const map: Record<string, { score: number; passed: boolean; count: number }> = {};
     for (const ex of allLangExams) {
-      if (ex.bestScorePercent == null) continue;
-      const prev = map[ex.levelTag];
-      if (!prev || ex.bestScorePercent > prev.score) {
-        map[ex.levelTag] = {
-          score: ex.bestScorePercent,
-          passed: ex.bestScorePercent >= ex.passScorePercent,
-        };
+      const prev = map[ex.levelTag] || { score: -1, passed: false, count: 0 };
+      prev.count += 1;
+      if (ex.bestScorePercent != null && ex.bestScorePercent > prev.score) {
+        prev.score = ex.bestScorePercent;
+        prev.passed = ex.bestScorePercent >= ex.passScorePercent;
       }
+      map[ex.levelTag] = prev;
     }
     return map;
   }, [allLangExams]);
 
-  async function startExam(examId: string) {
+  async function openBriefing(examId: string) {
+    setLoadingBriefing(true);
+    try {
+      const detail = await api.getExamDetail(examId);
+      setBriefingExam(detail);
+      setActiveExam(null);
+      setResult(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setLoadingBriefing(false);
+    }
+  }
+
+  async function startExamDirect(examId: string) {
     const detail = await api.getExamDetail(examId);
     enterExamRoom(detail);
   }
@@ -188,22 +541,26 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     setGenerating(true);
     try {
       const detail = await api.generateExam(selectedLang, selectedLevel, genCount);
-      enterExamRoom(detail);
       api.getExams(selectedLang).then(setAllLangExams).catch(() => {});
+      setBriefingExam(detail);
+      setActiveExam(null);
     } finally {
       setGenerating(false);
     }
   }
 
   function enterExamRoom(detail: ExamDetailDto) {
+    setBriefingExam(null);
     setActiveExam(detail);
     setAnswers({});
     setFlagged(new Set());
+    setPlayCounts({});
     setSectionFilter("all");
     setActiveIndex(0);
     setResult(null);
     setSecondsLeft(detail.summary.durationMinutes * 60);
     setStartedAt(Date.now());
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleSubmit() {
@@ -231,16 +588,216 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     });
   }
 
+  function playExamAudio(q: ExamQuestionDto) {
+    if (!q.audioText || !activeExam) return;
+    speakText(q.audioText, activeExam.summary.languageCode, audioRate);
+    setPlayCounts((prev) => ({ ...prev, [q.id]: (prev[q.id] || 0) + 1 }));
+  }
+
   const fmtTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-  /* ==================== ACTIVE EXAM ROOM ==================== */
+  const promptTextSize =
+    fontSize === "sm" ? "text-sm leading-6" : fontSize === "lg" ? "text-lg leading-8" : "text-[15.5px] leading-7";
+  const passageTextSize =
+    fontSize === "sm" ? "text-xs leading-6" : fontSize === "lg" ? "text-base leading-8" : "text-sm leading-7";
+
+  const currentSpec = OFFICIAL_SPECS[`${selectedLang}:${selectedLevel}`];
+
+  /* ==================== 1. PRE-EXAM BRIEFING SCREEN (chinesetest.online Quiz Landing) ==================== */
+  if (briefingExam && !activeExam) {
+    const s = briefingExam.summary;
+    const sectionCounts = (["Listening", "Vocabulary", "Reading", "Writing"] as const)
+      .map((sec) => ({
+        sec,
+        count: briefingExam.questions.filter((q) => q.section === sec).length,
+      }))
+      .filter((x) => x.count > 0);
+
+    const sameLevelList = allLangExams
+      .filter((e) => e.levelTag === s.levelTag)
+      .sort((a, b) => getExamPartGroup(a) - getExamPartGroup(b));
+    const curPaperIdx = sameLevelList.findIndex((e) => e.id === s.id);
+    const prevPaper = curPaperIdx > 0 ? sameLevelList[curPaperIdx - 1] : null;
+    const nextPaper = curPaperIdx >= 0 && curPaperIdx < sameLevelList.length - 1 ? sameLevelList[curPaperIdx + 1] : null;
+
+    return (
+      <div className="space-y-5">
+        {/* Top Breadcrumb + Font Size Control */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <button
+              type="button"
+              onClick={() => setBriefingExam(null)}
+              className="flex items-center gap-1 text-[#8ab4f8] hover:underline font-semibold cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Danh sách đề {s.levelTag}
+            </button>
+            <ChevronRight className="w-3.5 h-3.5 text-zinc-600" />
+            <span className="text-zinc-200 font-medium truncate max-w-md">{s.title}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+            <span>Cỡ chữ:</span>
+            {(["sm", "md", "lg"] as const).map((sz, i) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => setFontSize(sz)}
+                className={`px-2 py-1 rounded-md font-bold cursor-pointer ${
+                  fontSize === sz
+                    ? "bg-[#3b66f5] text-white"
+                    : "bg-[#1e1f24] border border-[#2c2e36] text-zinc-300"
+                }`}
+              >
+                {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Main Pre-Exam Briefing Card */}
+        <div className="rounded-2xl border border-[#4c72b8] bg-[#1e1f24] p-6 sm:p-7 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#2c2e36] pb-5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <FlagIcon code={s.languageCode} className="w-7 h-5 rounded-[3px]" />
+                <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                  🏆 Phòng thi chuẩn quốc tế
+                </span>
+                <span className="px-2.5 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-xs font-bold">
+                  {s.examType}
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-white">{s.title}</h2>
+              <p className="text-sm text-zinc-400">{s.description}</p>
+            </div>
+
+            {s.bestScorePercent != null && (
+              <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-right">
+                <div className="text-[11px] text-zinc-400">Điểm cao nhất của bạn</div>
+                <div className="text-xl font-extrabold text-emerald-300">{s.bestScorePercent}%</div>
+              </div>
+            )}
+          </div>
+
+          {/* Rules & Grading Grid (matching chinesetest.online quiz view) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-xl bg-[#16171b] border border-[#2a2c34]">
+              <div className="text-[11px] text-zinc-400">Thời gian làm bài</div>
+              <div className="text-base font-extrabold text-white mt-0.5">{s.durationMinutes} phút</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#16171b] border border-[#2a2c34]">
+              <div className="text-[11px] text-zinc-400">Tổng số câu hỏi</div>
+              <div className="text-base font-extrabold text-[#8ab4f8] mt-0.5">{briefingExam.questions.length} câu</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#16171b] border border-[#2a2c34]">
+              <div className="text-[11px] text-zinc-400">Điểm đạt chứng nhận</div>
+              <div className="text-base font-extrabold text-emerald-300 mt-0.5">≥ {s.passScorePercent}%</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#16171b] border border-[#2a2c34]">
+              <div className="text-[11px] text-zinc-400">Cách chấm điểm</div>
+              <div className="text-base font-extrabold text-amber-300 mt-0.5">Lần cao nhất</div>
+            </div>
+          </div>
+
+          {/* 4-Part Breakdown of This Paper */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-bold text-zinc-300 uppercase tracking-wider">
+              Cấu trúc các phần trong đề thi này
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {sectionCounts.map(({ sec, count }) => {
+                const meta = SECTION_META[sec];
+                const Icon = meta.icon;
+                return (
+                  <div
+                    key={sec}
+                    className="p-3 rounded-xl bg-[#16171b] border border-[#2a2c34] flex items-center gap-3"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[#243451] text-[#8ab4f8] flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">
+                        {meta.partNum}: {meta.label}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">{count} câu · {count * 10} điểm</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Exam Conduct Notice */}
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200 leading-relaxed">
+            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <strong>Lưu ý phòng thi:</strong> Đồng hồ sẽ bắt đầu đếm ngược ngay khi bạn bấm <em>Bắt đầu làm bài thi</em> và tự động nộp khi hết giờ. Không đóng tab trình duyệt trong lúc làm bài. Với câu <strong>Nghe hiểu</strong>, bạn nên đeo tai nghe và nghe tối đa 2 lần như thi thật.
+            </div>
+          </div>
+
+          {/* Start CTA */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setBriefingExam(null)}
+              className="px-4 py-2.5 rounded-xl bg-[#272a34] hover:bg-[#323644] text-zinc-200 text-xs font-bold cursor-pointer"
+            >
+              Quay lại chọn bộ đề
+            </button>
+            <button
+              type="button"
+              onClick={() => enterExamRoom(briefingExam)}
+              className="px-7 py-3 rounded-xl bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-sm font-extrabold flex items-center gap-2 shadow-lg cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" /> Bắt đầu làm bài thi ngay
+            </button>
+          </div>
+        </div>
+
+        {/* Bottom Prev / Jump Dropdown / Next Paper Navigation (chinesetest.online style) */}
+        <div className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={!prevPaper}
+            onClick={() => prevPaper && openBriefing(prevPaper.id)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#16171b] border border-[#2a2c34] disabled:opacity-40 text-xs font-semibold text-zinc-200 hover:border-[#4b6cb7] cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span className="truncate max-w-[180px]">{prevPaper ? prevPaper.title : "Đề đầu tiên"}</span>
+          </button>
+
+          <select
+            value={s.id}
+            onChange={(e) => openBriefing(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-[#15161a] border border-[#343844] text-xs font-semibold text-zinc-100 max-w-xs"
+          >
+            {sameLevelList.map((ex, i) => (
+              <option key={ex.id} value={ex.id}>
+                Chuyển tới: Bộ {i + 1} — {ex.title}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={!nextPaper}
+            onClick={() => nextPaper && openBriefing(nextPaper.id)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#16171b] border border-[#2a2c34] disabled:opacity-40 text-xs font-semibold text-zinc-200 hover:border-[#4b6cb7] cursor-pointer"
+          >
+            <span className="truncate max-w-[180px]">{nextPaper ? nextPaper.title : "Đề cuối cùng"}</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ==================== 2. ACTIVE EXAM ROOM ==================== */
   if (activeExam) {
     const questions = activeExam.questions;
-    const filteredQuestions =
-      sectionFilter === "all"
-        ? questions
-        : questions.filter((q) => q.section === sectionFilter);
 
     // 4-skill breakdown once submitted
     const skillStats = result
@@ -266,26 +823,29 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
 
     return (
       <div className="space-y-5">
-        {/* Top Exam Header */}
+        {/* Top Exam Header with Font Size A-/A/A+ & Countdown */}
         <div className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => {
                 setActiveExam(null);
                 setResult(null);
               }}
-              className="p-2 rounded-lg bg-[#272931] hover:bg-[#333642] text-zinc-200 cursor-pointer"
+              className="p-2 rounded-lg bg-[#272931] hover:bg-[#333642] text-zinc-200 cursor-pointer shrink-0"
+              title="Thoát phòng thi"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <FlagIcon code={activeExam.summary.languageCode} className="w-7 h-5 rounded" />
-            <div>
-              <div className="flex items-center gap-2">
+            <FlagIcon code={activeExam.summary.languageCode} className="w-7 h-5 rounded shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2 py-0.5 rounded bg-[#243451] text-[#8ab4f8] text-xs font-bold">
                   {activeExam.summary.levelTag}
                 </span>
-                <h2 className="font-bold text-white text-base">{activeExam.summary.title}</h2>
+                <h2 className="font-bold text-white text-sm sm:text-base truncate">
+                  {activeExam.summary.title}
+                </h2>
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Đã làm {answeredCount}/{questions.length} câu · Điểm đạt chứng nhận: ≥ {activeExam.summary.passScorePercent}%
@@ -293,11 +853,30 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Font size A-/A/A+ matching chinesetest.online */}
+            <div className="flex items-center rounded-lg bg-[#15161a] border border-[#2c2e36] p-0.5">
+              {(["sm", "md", "lg"] as const).map((sz, i) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => setFontSize(sz)}
+                  title="Chọn cỡ chữ đề thi"
+                  className={`px-2 py-1 rounded-md text-xs font-bold cursor-pointer ${
+                    fontSize === sz
+                      ? "bg-[#243451] text-[#8ab4f8]"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+                </button>
+              ))}
+            </div>
+
             {!result && (
               <div
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-mono font-bold text-sm border ${
-                  secondsLeft < 60
+                  secondsLeft < 120
                     ? "bg-rose-500/20 border-rose-500 text-rose-300 animate-pulse"
                     : "bg-[#15161a] border-[#2f323c] text-amber-300"
                 }`}
@@ -353,18 +932,20 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => startExam(activeExam.summary.id)}
+                    onClick={() => startExamDirect(activeExam.summary.id)}
                     className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#272931] hover:bg-[#343742] text-white text-xs font-bold cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" /> Thi lại đề này
                   </button>
                   <button
                     type="button"
-                    disabled={generating}
-                    onClick={handleGenerateExam}
+                    onClick={() => {
+                      setActiveExam(null);
+                      setResult(null);
+                    }}
                     className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
                   >
-                    <Shuffle className="w-4 h-4" /> Tạo đề mới cùng hạng {activeExam.summary.levelTag}
+                    Chọn bộ đề khác
                   </button>
                 </div>
               </div>
@@ -410,7 +991,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                   <div key={q.id} className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className={`px-2.5 py-0.5 rounded-md text-xs font-semibold border ${meta.cls}`}>
-                        Câu {idx + 1} · {meta.label}
+                        Câu {idx + 1} · {meta.partNum}: {meta.label}
                       </span>
                       {fb && (
                         <span
@@ -423,7 +1004,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                         </span>
                       )}
                     </div>
-                    <p className="font-semibold text-white text-sm">{q.prompt}</p>
+                    <p className="font-semibold text-white text-sm whitespace-pre-line">{q.prompt}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <div className="p-2.5 rounded-lg bg-[#15161a] border border-[#2a2c34]">
                         <span className="text-zinc-400">Bạn chọn: </span>
@@ -451,7 +1032,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Left: Question Area */}
             <div className="lg:col-span-8 space-y-4">
-              {/* Section Filter Pills */}
+              {/* Section Part Tabs with Answered Counts */}
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
@@ -462,11 +1043,12 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                       : "bg-[#1e1f24] border-[#2c2e36] text-zinc-400"
                   }`}
                 >
-                  Tất cả ({questions.length})
+                  Tất cả ({answeredCount}/{questions.length})
                 </button>
                 {(["Listening", "Vocabulary", "Reading", "Writing"] as const).map((sec) => {
-                  const cnt = questions.filter((q) => q.section === sec).length;
-                  if (cnt === 0) return null;
+                  const secQs = questions.filter((q) => q.section === sec);
+                  if (secQs.length === 0) return null;
+                  const doneInSec = secQs.filter((q) => Boolean(answers[q.id])).length;
                   const meta = SECTION_META[sec];
                   return (
                     <button
@@ -483,7 +1065,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                           : "bg-[#1e1f24] border-[#2c2e36] text-zinc-400"
                       }`}
                     >
-                      {meta.label} ({cnt})
+                      {meta.partNum}: {meta.label} ({doneInSec}/{secQs.length})
                     </button>
                   );
                 })}
@@ -491,11 +1073,11 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
 
               {/* Active Question Card */}
               <div className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-6 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${SECTION_META[currentQ.section].cls}`}
                   >
-                    Câu {activeIndex + 1} / {questions.length} · {SECTION_META[currentQ.section].label} ({currentQ.points}đ)
+                    Câu {activeIndex + 1} / {questions.length} · {SECTION_META[currentQ.section].partNum}: {SECTION_META[currentQ.section].label} ({currentQ.points}đ)
                   </span>
                   <button
                     type="button"
@@ -507,72 +1089,85 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                     }`}
                   >
                     <Flag className="w-3.5 h-3.5" />
-                    {flagged.has(currentQ.id) ? "Đã cắm cờ xem lại" : "Xem lại sau"}
+                    {flagged.has(currentQ.id) ? "Đã đánh dấu xem lại" : "Đánh dấu xem lại"}
                   </button>
                 </div>
 
+                {/* Audio Player with Speed & Play Count */}
                 {currentQ.audioText && (
-                  <div className="p-4 rounded-xl bg-[#161a26] border border-[#2f4570] flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => speakText(currentQ.audioText!, activeExam.summary.languageCode, 0.95)}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Volume2 className="w-4 h-4" /> Phát âm thanh câu hỏi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => speakText(currentQ.audioText!, activeExam.summary.languageCode, 0.72)}
-                      className="px-3 py-2 rounded-lg bg-[#252833] hover:bg-[#313545] text-zinc-200 text-xs font-semibold cursor-pointer"
-                    >
-                      Nghe chậm 0.75x
-                    </button>
+                  <div className="p-4 rounded-xl bg-[#161a26] border border-[#2f4570] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => playExamAudio(currentQ)}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" /> Phát Audio bài nghe
+                      </button>
+                      <div className="flex items-center rounded-lg bg-[#15161a] border border-[#2c2e36] p-0.5">
+                        {[0.8, 0.95, 1.15].map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            onClick={() => setAudioRate(r)}
+                            className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                              audioRate === r ? "bg-[#243451] text-[#8ab4f8]" : "text-zinc-400"
+                            }`}
+                          >
+                            {r === 0.95 ? "1x" : `${r}x`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <span className="text-xs text-zinc-400">
+                      Đã phát: <strong className="text-[#8ab4f8]">{playCounts[currentQ.id] || 0}</strong> lần (khuyến nghị 2 lần chuẩn thi thật)
+                    </span>
                   </div>
                 )}
 
                 {currentQ.passageExcerpt && (
-                  <blockquote className="p-4 rounded-xl bg-[#15161a] border-l-4 border-[#5b8def] text-zinc-100 text-base leading-relaxed">
+                  <div className={`p-4 sm:p-5 rounded-xl bg-[#15161a] border border-[#2a2c34] text-zinc-200 whitespace-pre-line max-h-72 overflow-y-auto ${passageTextSize}`}>
                     {currentQ.passageExcerpt}
-                  </blockquote>
+                  </div>
                 )}
 
-                <h3 className="text-lg font-bold text-white leading-snug">{currentQ.prompt}</h3>
+                <p className={`font-semibold text-white whitespace-pre-line ${promptTextSize}`}>
+                  {currentQ.prompt}
+                </p>
 
                 <div className="grid grid-cols-1 gap-2.5 pt-1">
                   {currentQ.options.map((opt, oIdx) => {
                     const picked = answers[currentQ.id] === opt;
-                    const letter = String.fromCharCode(65 + oIdx);
                     return (
                       <button
-                        key={`${opt}-${oIdx}`}
+                        key={oIdx}
                         type="button"
                         onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }))}
-                        className={`w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium flex items-center gap-3 transition-all cursor-pointer ${
+                        className={`text-left px-4 py-3 rounded-xl border text-sm transition-all cursor-pointer flex items-start gap-3 ${
                           picked
-                            ? "bg-[#243451] border-[#5b8def] text-white"
-                            : "bg-[#15161a] border-[#2a2c34] hover:border-zinc-500 text-zinc-200"
+                            ? "bg-[#243451] border-[#5b8def] text-white font-semibold"
+                            : "bg-[#15161a] border-[#2c2e36] text-zinc-200 hover:border-[#4b6cb7]"
                         }`}
                       >
                         <span
-                          className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
-                            picked ? "bg-[#3b66f5] text-white" : "bg-[#24262e] text-zinc-400"
+                          className={`w-6 h-6 rounded-md text-xs font-bold flex items-center justify-center shrink-0 ${
+                            picked ? "bg-[#3b66f5] text-white" : "bg-[#272931] text-zinc-300"
                           }`}
                         >
-                          {letter}
+                          {OPTION_LETTERS[oIdx] || oIdx + 1}
                         </span>
-                        <span>{opt}</span>
+                        <span className="pt-0.5">{opt}</span>
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Prev / Next Navigation */}
-                <div className="flex items-center justify-between pt-3 border-t border-[#2a2c34]">
+                <div className="flex items-center justify-between pt-3 border-t border-[#282a32]">
                   <button
                     type="button"
-                    disabled={activeIndex <= 0}
+                    disabled={activeIndex === 0}
                     onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                    className="px-4 py-2 rounded-lg bg-[#252730] hover:bg-[#313440] disabled:opacity-40 text-zinc-200 text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-[#272931] hover:bg-[#323542] disabled:opacity-40 text-zinc-200 text-xs font-bold cursor-pointer"
                   >
                     ← Câu trước
                   </button>
@@ -580,7 +1175,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                     <button
                       type="button"
                       onClick={() => setActiveIndex((i) => Math.min(questions.length - 1, i + 1))}
-                      className="px-5 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
+                      className="px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
                     >
                       Câu tiếp theo →
                     </button>
@@ -591,64 +1186,76 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                       onClick={handleSubmit}
                       className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
                     >
-                      ✅ Hoàn tất &amp; Nộp bài
+                      Hoàn thành &amp; Nộp bài
                     </button>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Right Sticky Question Navigator */}
-            <div className="lg:col-span-4 space-y-4">
-              <div className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-4 space-y-4 sticky top-20">
+            {/* Right: Question Navigator Palette */}
+            <div className="lg:col-span-4">
+              <div className="rounded-xl border border-[#2c2e36] bg-[#1e1f24] p-5 space-y-4 sticky top-20">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-300">Bảng câu hỏi ({answeredCount}/{questions.length})</span>
-                  <span className="text-[11px] text-zinc-400">🚩 {flagged.size} xem lại</span>
+                  <h3 className="text-sm font-bold text-white">Bảng điều hướng câu hỏi</h3>
+                  <span className="text-xs text-zinc-400">
+                    {answeredCount}/{questions.length} đã làm
+                  </span>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="h-1.5 rounded-full bg-[#272931] overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 transition-all"
+                    style={{ width: `${Math.round((answeredCount / Math.max(1, questions.length)) * 100)}%` }}
+                  />
                 </div>
 
                 <div className="grid grid-cols-5 gap-2">
                   {questions.map((q, idx) => {
                     const isAns = Boolean(answers[q.id]);
                     const isFlag = flagged.has(q.id);
-                    const isCur = idx === activeIndex;
-                    const dimmed = sectionFilter !== "all" && q.section !== sectionFilter;
+                    const isCurr = idx === activeIndex;
                     return (
                       <button
                         key={q.id}
                         type="button"
                         onClick={() => setActiveIndex(idx)}
-                        className={`h-9 rounded-lg text-xs font-bold border transition-all cursor-pointer relative ${
-                          dimmed ? "opacity-35" : ""
-                        } ${
-                          isCur
-                            ? "ring-2 ring-[#7aa2f7] border-[#7aa2f7] bg-[#243451] text-white"
+                        className={`h-10 rounded-lg text-xs font-bold border transition-all cursor-pointer relative ${
+                          isCurr
+                            ? "bg-[#3b66f5] border-[#7aa2f7] text-white shadow"
+                            : isFlag
+                            ? "bg-amber-500/20 border-amber-500/60 text-amber-300"
                             : isAns
                             ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
                             : "bg-[#15161a] border-[#2c2e36] text-zinc-400 hover:border-zinc-500"
                         }`}
                       >
                         {idx + 1}
-                        {isFlag && (
-                          <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5" />
-                        )}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="text-[11px] text-zinc-400 flex flex-wrap gap-3 pt-1">
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500/40 inline-block" /> Đã làm</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-400 inline-block" /> Đánh dấu</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-[#2c2e36] inline-block" /> Chưa làm</span>
+                <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400 pt-2 border-t border-[#282a32]">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded bg-emerald-500/50" /> Đã làm
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded bg-amber-500/60" /> Xem lại
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded bg-[#2c2e36]" /> Chưa làm
+                  </span>
                 </div>
 
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={handleSubmit}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
                 >
-                  {submitting ? "Đang chấm bài..." : `Nộp bài thi (${answeredCount}/${questions.length})`}
+                  Nộp bài ngay ({answeredCount}/{questions.length} câu)
                 </button>
               </div>
             </div>
@@ -658,27 +1265,47 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     );
   }
 
-  /* ==================== EXAM CENTER LOBBY (CHOOSE LANGUAGE -> CHOOSE LEVEL -> START!) ==================== */
+  /* ==================== 3. EXAM CENTER LOBBY (chinesetest.online Multi-Set Portal) ==================== */
   const currentLevelInfo =
     currentTrack.levels.find((l) => l.tag === selectedLevel) || currentTrack.levels[0];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#7aa2f7] flex items-center gap-2">
-          <Award className="w-6 h-6" />
-          Phòng Thi Chứng Chỉ Chuẩn Hóa
-        </h1>
-        <p className="text-sm text-zinc-400 mt-1">
-          Chọn ngôn ngữ và mức hạng muốn thi (ví dụ: thi lấy bằng A1, HSK 1, TOPIK 1, Goethe B1...) để luyện đề chuẩn 4 kỹ năng: Nghe · Từ vựng · Đọc hiểu · Viết.
-        </p>
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#7aa2f7] flex items-center gap-2.5">
+            <Award className="w-6 h-6" />
+            Phòng Thi Chứng Chỉ Quốc Tế ({allLangExams.length} bộ đề · {currentTrack.name})
+          </h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            Tổ chức chuẩn theo mô hình thi thử quốc tế (ChineseTest HSK 1–6 · Cambridge/IELTS A1–C2 · TOPIK 1–6 · Goethe A1–C2) với bảng cấu trúc từng phần thi, nhiều bộ đề luyện theo cấp bậc và phòng thi đếm ngược.
+          </p>
+        </div>
+
+        {/* Top Font Size Selector matching chinesetest.online */}
+        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-[#1e1f24] border border-[#2c2e36] px-3 py-1.5 rounded-xl">
+          <span>Chọn cỡ chữ:</span>
+          {(["sm", "md", "lg"] as const).map((sz, i) => (
+            <button
+              key={sz}
+              type="button"
+              onClick={() => setFontSize(sz)}
+              className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                fontSize === sz ? "bg-[#3b66f5] text-white" : "text-zinc-300 hover:text-white"
+              }`}
+            >
+              {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* STEP 1: CHOOSE LANGUAGE */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-2">
           <span className="w-[3px] h-4 rounded-full bg-amber-400" />
-          <h2 className="text-sm font-bold text-white">Bước 1 · Chọn ngôn ngữ dự thi</h2>
+          <h2 className="text-sm font-bold text-white">Bước 1 · Chọn kỳ thi / ngôn ngữ</h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -711,14 +1338,14 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
         <div className="flex items-center gap-2">
           <span className="w-[3px] h-4 rounded-full bg-amber-400" />
           <h2 className="text-sm font-bold text-white">
-            Bước 2 · Chọn hạng / cấp độ chứng chỉ ({currentTrack.name})
+            Bước 2 · Chọn cấp độ thi ({currentTrack.name})
           </h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {currentTrack.levels.map((lv) => {
             const active = selectedLevel === lv.tag;
-            const best = bestByLevel[lv.tag];
+            const info = bestByLevel[lv.tag];
             return (
               <button
                 key={lv.tag}
@@ -732,17 +1359,21 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-base font-extrabold text-[#8ab4f8]">{lv.tag}</span>
-                  {best?.passed && (
+                  {info?.passed ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <span className="text-[10px] font-semibold text-zinc-400">
+                      {info?.count ?? 3} bộ đề
+                    </span>
                   )}
                 </div>
                 <div>
                   <div className="text-xs font-bold text-white truncate">{lv.cert}</div>
                   <div className="text-[11px] text-zinc-400 truncate">{lv.desc}</div>
                 </div>
-                {best && (
+                {info && info.score >= 0 && (
                   <div className="text-[10px] font-bold text-emerald-300">
-                    Cao nhất: {best.score}%
+                    Cao nhất: {info.score}%
                   </div>
                 )}
               </button>
@@ -751,89 +1382,167 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
         </div>
       </div>
 
-      {/* STEP 3: EXAMS FOR SELECTED LANGUAGE & LEVEL + UNLIMITED GENERATOR */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
+      {/* OFFICIAL EXAM BLUEPRINT SPEC TABLE (matching chinesetest.online 'Nội dung thi HSK Cấp độ N') */}
+      {currentSpec && (
+        <div className="rounded-2xl border border-[#2c2e36] bg-[#1e1f24] p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold text-[#8ab4f8] uppercase tracking-wider">
+                <Info className="w-4 h-4" /> Nội dung &amp; Cấu trúc đề thi chuẩn quốc tế
+              </div>
+              <h3 className="text-lg font-extrabold text-white mt-0.5">{currentSpec.certFull}</h3>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-[#16171b] border border-[#2a2c34] text-zinc-200 font-semibold">
+                📝 {currentSpec.totalOfficialQuestions}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#16171b] border border-[#2a2c34] text-amber-300 font-semibold">
+                ⏱ {currentSpec.officialDuration}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold">
+                🎯 {currentSpec.passRule}
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#2c2e36] text-zinc-400">
+                  <th className="py-2 pr-4 font-semibold">Phần thi</th>
+                  <th className="py-2 pr-4 font-semibold">Cấu trúc chi tiết</th>
+                  <th className="py-2 pr-4 font-semibold">Thời gian chuẩn</th>
+                  <th className="py-2 font-semibold">Thang điểm</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#282a32]">
+                {currentSpec.parts.map((pt) => (
+                  <tr key={pt.skill}>
+                    <td className="py-2.5 pr-4 font-bold text-white whitespace-nowrap">{pt.skill}</td>
+                    <td className="py-2.5 pr-4 text-zinc-300">{pt.detail}</td>
+                    <td className="py-2.5 pr-4 text-amber-300 whitespace-nowrap">{pt.time}</td>
+                    <td className="py-2.5 text-[#8ab4f8] font-semibold whitespace-nowrap">{pt.points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: GROUPED MULTI-SET MOCK PAPERS (Phần 1 · Phần 2 · Phần 3 like chinesetest.online) */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-[3px] h-4 rounded-full bg-amber-400" />
             <h2 className="text-sm font-bold text-white">
-              Bước 3 · Chọn đề thi {currentTrack.name} hạng {selectedLevel} ({currentLevelInfo.cert})
+              Bước 3 · Danh sách Bộ đề thi thử {currentTrack.name} · {selectedLevel} ({levelExams.length} bộ đề)
             </h2>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={paperSearch}
+              onChange={(e) => setPaperSearch(e.target.value)}
+              placeholder={`Tìm bộ đề ${selectedLevel}...`}
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#1c1d22] border border-[#2e3038] focus:border-[#5b8def] text-xs text-zinc-100 outline-none"
+            />
           </div>
         </div>
 
-        {/* Official International Certification Exams FIRST */}
-        <div className="grid grid-cols-1 gap-3.5">
-          {levelExams
-            .slice()
-            .sort((a, b) => (a.examType.includes("Quốc tế") || a.examType.includes("NIIED") ? -1 : b.examType.includes("Quốc tế") ? 1 : 0))
-            .map((exam) => {
-              const isOfficialIntl = !exam.examType.includes("Practice");
-              return (
-                <div
-                  key={exam.id}
-                  className={`rounded-xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
-                    isOfficialIntl
-                      ? "border-[#4c72b8] bg-gradient-to-r from-[#1c263b] via-[#1e1f24] to-[#1e1f24]"
-                      : "border-[#2c2e36] bg-[#1e1f24] hover:border-[#4b6cb7]"
-                  }`}
-                >
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {isOfficialIntl && (
-                        <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-bold">
-                          🏆 Đề Chuẩn Quốc Tế
-                        </span>
-                      )}
-                      <span className="px-2.5 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-xs font-bold">
-                        {exam.examType}
-                      </span>
-                      {exam.bestScorePercent != null && (
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                            exam.bestScorePercent >= exam.passScorePercent
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-amber-500/20 text-amber-300"
+        <div className="space-y-4">
+          {groupedPapers.map((group) => (
+            <div
+              key={group.part}
+              className="rounded-2xl border border-[#2c2e36] bg-[#1e1f24] overflow-hidden"
+            >
+              <div className="px-5 py-3.5 bg-[#16171b] border-b border-[#2c2e36] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#8ab4f8] flex items-center gap-2">
+                    <FileCheck2 className="w-4 h-4" /> {group.heading}
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">{group.subtitle}</p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#243451] text-[#8ab4f8] text-[11px] font-bold">
+                  {group.items.length} bộ đề
+                </span>
+              </div>
+
+              <div className="divide-y divide-[#282a32]">
+                {group.items.map((exam) => {
+                  const isSet1 = group.part === 1;
+                  return (
+                    <div
+                      key={exam.id}
+                      className={`p-4 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                        isSet1
+                          ? "bg-gradient-to-r from-[#1c263b] via-[#1e1f24] to-[#1e1f24]"
+                          : "hover:bg-[#23252c]"
+                      }`}
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isSet1 && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">
+                              🏆 Bộ đề Chuẩn Quốc tế
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-[11px] font-bold">
+                            {exam.examType}
+                          </span>
+                          {exam.bestScorePercent != null && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                exam.bestScorePercent >= exam.passScorePercent
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : "bg-amber-500/20 text-amber-300"
+                              }`}
+                            >
+                              Cao nhất: {exam.bestScorePercent}%
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="font-bold text-white text-sm sm:text-base">{exam.title}</h4>
+                        <p className="text-xs text-zinc-400">{exam.description}</p>
+                        <div className="flex flex-wrap gap-3 text-xs text-zinc-300 pt-0.5">
+                          <span>⏱ {exam.durationMinutes} phút</span>
+                          <span>📝 {exam.questionCount} câu · 4 phần thi</span>
+                          <span>🎯 Điểm đạt ≥ {exam.passScorePercent}%</span>
+                          <span className="text-amber-300 font-semibold">⚡ +{exam.xpReward} XP</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={loadingBriefing}
+                          onClick={() => openBriefing(exam.id)}
+                          className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                            isSet1
+                              ? "bg-[#3b66f5] hover:bg-[#4d76ff] text-white shadow-md"
+                              : "bg-[#272a34] hover:bg-[#3b66f5] text-white"
                           }`}
                         >
-                          Cao nhất: {exam.bestScorePercent}%
-                        </span>
-                      )}
+                          <Play className="w-3.5 h-3.5" /> Xem quy chế &amp; Vào thi
+                        </button>
+                      </div>
                     </div>
-                    <h3 className="font-bold text-white text-base">{exam.title}</h3>
-                    <p className="text-xs text-zinc-400">{exam.description}</p>
-                    <div className="flex flex-wrap gap-3 text-xs text-zinc-300 pt-0.5">
-                      <span>⏱ {exam.durationMinutes} phút</span>
-                      <span>📝 {exam.questionCount} câu chuẩn 4 kỹ năng</span>
-                      <span>🎯 Điểm đạt ≥ {exam.passScorePercent}%</span>
-                      <span className="text-amber-300 font-semibold">⚡ +{exam.xpReward} XP</span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => startExam(exam.id)}
-                    className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-white text-xs font-bold transition-colors shrink-0 cursor-pointer ${
-                      isOfficialIntl
-                        ? "bg-[#3b66f5] hover:bg-[#4d76ff] shadow-md"
-                        : "bg-[#272a34] hover:bg-[#3b66f5]"
-                    }`}
-                  >
-                    <Play className="w-4 h-4" /> Vào phòng thi chuẩn
-                  </button>
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Extra Unlimited Practice Exam Generator */}
         <div className="p-4 rounded-xl bg-[#1a1b20] border border-[#2c2e36] flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-0.5">
             <h3 className="text-sm font-bold text-zinc-200">
-              🎲 Muốn ôn thêm? Tạo đề luyện tập ngẫu nhiên chuẩn {currentLevelInfo.cert}
+              🎲 Muốn luyện thêm Bộ 4, Bộ 5...? Tạo đề thi mở rộng chuẩn {currentLevelInfo.cert}
             </h3>
             <p className="text-xs text-zinc-400">
-              Rút thêm câu hỏi ngữ cảnh, điền từ, nghe hiểu &amp; ngữ pháp từ kho &gt;5.000 từ hạng {selectedLevel}.
+              Sinh ngay bộ đề mới rút từ kho 5.000+ từ vựng chuẩn {selectedLevel} (Nghe hiểu · Ngữ pháp · Điền từ · Viết).
             </p>
           </div>
 
@@ -843,9 +1552,9 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
               onChange={(e) => setGenCount(Number(e.target.value))}
               className="px-3 py-2 rounded-lg bg-[#15161a] border border-[#343844] text-xs font-semibold text-zinc-100"
             >
-              <option value={10}>10 câu (10p)</option>
               <option value={12}>12 câu (12p)</option>
-              <option value={16}>16 câu (16p)</option>
+              <option value={15}>15 câu (15p)</option>
+              <option value={20}>20 câu (20p)</option>
             </select>
             <button
               type="button"
@@ -854,7 +1563,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#272a34] hover:bg-[#3b66f5] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" />
-              {generating ? "Đang tạo..." : `Sinh đề thêm ${selectedLevel}`}
+              {generating ? "Đang tạo..." : `Sinh bộ đề mới ${selectedLevel}`}
             </button>
           </div>
         </div>
@@ -871,7 +1580,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
             {attempts.slice(0, 6).map((a) => (
               <div
                 key={a.attemptId}
-                onClick={() => startExam(a.examId)}
+                onClick={() => openBriefing(a.examId)}
                 className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#23252c] cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">

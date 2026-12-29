@@ -21,68 +21,313 @@ public static class ExamCatalog
     {
         return (lang.ToLowerInvariant(), level) switch
         {
-            ("en", "A1") => ("Cambridge A1", "Đề luyện tập bổ sung chuẩn Cambridge A1", 12, 65, 85),
-            ("en", "A2") => ("Cambridge A2 KET", "Đề luyện tập bổ sung chuẩn Cambridge A2 Key", 15, 65, 95),
-            ("en", "B1") => ("Cambridge B1 PET", "Đề luyện tập bổ sung chuẩn Cambridge B1 PET", 15, 70, 105),
-            ("en", "B2") => ("IELTS 6.5 / FCE B2", "Đề luyện tập bổ sung chuẩn IELTS / FCE B2", 18, 70, 115),
-            ("en", "C1") => ("IELTS 8.0 / CAE C1", "Đề luyện tập bổ sung chuẩn IELTS / CAE C1", 20, 75, 135),
-            ("en", "C2") => ("Cambridge C2 CPE", "Đề luyện tập bổ sung chuẩn Cambridge C2 CPE", 20, 75, 150),
+            ("en", "A1") => ("Cambridge A1", "Cambridge CEFR A1", 20, 65, 95),
+            ("en", "A2") => ("Cambridge A2 KET", "Cambridge A2 Key (KET)", 25, 65, 105),
+            ("en", "B1") => ("Cambridge B1 PET", "Cambridge B1 Preliminary (PET)", 30, 70, 120),
+            ("en", "B2") => ("IELTS 6.5 / FCE B2", "IELTS 6.5 / Cambridge B2 First", 35, 70, 135),
+            ("en", "C1") => ("IELTS 8.0 / CAE C1", "IELTS 8.0 / Cambridge C1 Advanced", 40, 75, 150),
+            ("en", "C2") => ("Cambridge C2 CPE", "Cambridge C2 Proficiency (CPE)", 45, 75, 165),
 
-            ("zh", "HSK 1") => ("HSK 1", "Đề luyện tập bổ sung chuẩn HSK 1", 12, 60, 85),
-            ("zh", "HSK 2") => ("HSK 2", "Đề luyện tập bổ sung chuẩn HSK 2", 15, 60, 95),
-            ("zh", "HSK 3") => ("HSK 3", "Đề luyện tập bổ sung chuẩn HSK 3", 15, 65, 105),
-            ("zh", "HSK 4") => ("HSK 4", "Đề luyện tập bổ sung chuẩn HSK 4", 18, 65, 120),
-            ("zh", "HSK 5") => ("HSK 5", "Đề luyện tập bổ sung chuẩn HSK 5", 20, 70, 135),
-            ("zh", "HSK 6") => ("HSK 6", "Đề luyện tập bổ sung chuẩn HSK 6", 20, 70, 150),
+            ("zh", "HSK 1") => ("HSK 1", "HSK Cấp 1", 25, 60, 95),
+            ("zh", "HSK 2") => ("HSK 2", "HSK Cấp 2", 30, 60, 105),
+            ("zh", "HSK 3") => ("HSK 3", "HSK Cấp 3", 35, 65, 120),
+            ("zh", "HSK 4") => ("HSK 4", "HSK Cấp 4", 40, 65, 135),
+            ("zh", "HSK 5") => ("HSK 5", "HSK Cấp 5", 45, 70, 150),
+            ("zh", "HSK 6") => ("HSK 6", "HSK Cấp 6", 50, 70, 165),
 
-            ("ko", "TOPIK 1") => ("TOPIK I · Cấp 1", "Đề luyện tập bổ sung chuẩn TOPIK 1", 12, 60, 85),
-            ("ko", "TOPIK 2") => ("TOPIK I · Cấp 2", "Đề luyện tập bổ sung chuẩn TOPIK 2", 15, 65, 95),
-            ("ko", "TOPIK 3") => ("TOPIK II · Cấp 3", "Đề luyện tập bổ sung chuẩn TOPIK 3", 15, 65, 105),
-            ("ko", "TOPIK 4") => ("TOPIK II · Cấp 4", "Đề luyện tập bổ sung chuẩn TOPIK 4", 18, 70, 120),
-            ("ko", "TOPIK 5") => ("TOPIK II · Cấp 5", "Đề luyện tập bổ sung chuẩn TOPIK 5", 20, 70, 135),
-            ("ko", "TOPIK 6") => ("TOPIK II · Cấp 6", "Đề luyện tập bổ sung chuẩn TOPIK 6", 20, 75, 150),
+            ("ko", "TOPIK 1") => ("TOPIK I · Cấp 1", "TOPIK I (Cấp 1)", 25, 60, 95),
+            ("ko", "TOPIK 2") => ("TOPIK I · Cấp 2", "TOPIK I (Cấp 2)", 30, 65, 105),
+            ("ko", "TOPIK 3") => ("TOPIK II · Cấp 3", "TOPIK II (Cấp 3)", 35, 65, 120),
+            ("ko", "TOPIK 4") => ("TOPIK II · Cấp 4", "TOPIK II (Cấp 4)", 40, 70, 135),
+            ("ko", "TOPIK 5") => ("TOPIK II · Cấp 5", "TOPIK II (Cấp 5)", 45, 70, 150),
+            ("ko", "TOPIK 6") => ("TOPIK II · Cấp 6", "TOPIK II (Cấp 6)", 50, 75, 165),
 
-            ("de", "A1") => ("Goethe A1", "Đề luyện tập bổ sung chuẩn Goethe A1", 12, 60, 85),
-            ("de", "A2") => ("Goethe A2", "Đề luyện tập bổ sung chuẩn Goethe A2", 15, 65, 95),
-            ("de", "B1") => ("Goethe B1", "Đề luyện tập bổ sung chuẩn Goethe B1", 15, 65, 110),
-            ("de", "B2") => ("Goethe B2", "Đề luyện tập bổ sung chuẩn Goethe B2", 18, 70, 125),
-            ("de", "C1") => ("Goethe C1", "Đề luyện tập bổ sung chuẩn Goethe C1", 20, 70, 140),
-            ("de", "C2") => ("Goethe C2", "Đề luyện tập bổ sung chuẩn Goethe C2", 20, 75, 155),
+            ("de", "A1") => ("Goethe A1", "Goethe-Zertifikat A1", 25, 60, 95),
+            ("de", "A2") => ("Goethe A2", "Goethe-Zertifikat A2", 30, 65, 105),
+            ("de", "B1") => ("Goethe B1", "Goethe-Zertifikat B1", 35, 65, 120),
+            ("de", "B2") => ("Goethe B2", "Goethe-Zertifikat B2", 40, 70, 135),
+            ("de", "C1") => ("Goethe C1", "Goethe-Zertifikat C1 / TestDaF", 45, 70, 150),
+            ("de", "C2") => ("Goethe C2", "Goethe-Zertifikat C2 (GDS)", 50, 75, 165),
 
-            _ => ($"{lang.ToUpperInvariant()} {level}", $"Đề luyện thi {lang.ToUpperInvariant()} {level}", 15, 70, 90)
+            _ => ($"{lang.ToUpperInvariant()} {level}", $"{lang.ToUpperInvariant()} {level}", 20, 70, 95)
         };
     }
 
     /// <summary>
-    /// Replaces legacy/placeholder exams and guarantees all 24 Authentic International Certification Exams
-    /// (Cambridge/IELTS A1–C2, HSK 1–6, TOPIK 1–6, Goethe A1–C2) exist in SQL Server / PostgreSQL.
+    /// Guarantees all 72 Structured International Certification Mock Exams
+    /// (3 full exam sets per level x 6 tiers x 4 languages:
+    ///  Phần 1: Bộ 1 Chuẩn Quốc tế · Phần 2: Bộ 2 Sưu tầm Thực tế · Phần 3: Bộ 3 Thi thử Online Tổng lực).
     /// </summary>
     public static async Task EnsureAllLevelExamsAsync(DVocabDbContext db)
     {
-        var canonical = new List<Exam>();
-        canonical.AddRange(EnglishExams.BuildAll());
-        canonical.AddRange(ChineseExams.BuildAll());
-        canonical.AddRange(KoreanExams.BuildAll());
-        canonical.AddRange(GermanExams.BuildAll());
+        var canonical = new List<Exam>(72);
+
+        // Phần 1 · Bộ 1: 24 hand-crafted official international certification exams
+        var set1 = new List<Exam>();
+        set1.AddRange(EnglishExams.BuildAll());
+        set1.AddRange(ChineseExams.BuildAll());
+        set1.AddRange(KoreanExams.BuildAll());
+        set1.AddRange(GermanExams.BuildAll());
+        foreach (var e in set1)
+        {
+            if (!e.ExamType.Contains("Bộ 1"))
+                e.ExamType = $"{e.ExamType} · Bộ 1";
+        }
+        canonical.AddRange(set1);
+
+        // Phần 2 (Bộ 2 · 12 câu) & Phần 3 (Bộ 3 · 15 câu): Built deterministically from our 72 authentic real-world passages
+        var allPassages = ReadingCatalog.BuildAllPassages();
+        var groupedPassages = allPassages
+            .GroupBy(p => (p.LanguageCode.ToLowerInvariant(), p.LevelTag))
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var kvp in groupedPassages)
+        {
+            var (lang, level) = kvp.Key;
+            var passages = kvp.Value;
+            if (passages.Count < 3) continue;
+
+            canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 2, passages[0], passages[1], null));
+            canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 3, passages[1], passages[2], passages[0]));
+        }
 
         var canonicalTitles = canonical.Select(e => e.Title).ToHashSet();
 
-        // Remove legacy non-international exams so the Exam Center contains strictly authentic international exams
+        // Clean up legacy non-canonical exams (keep user-generated Practice sets)
         var existing = await db.Exams.ToListAsync();
-        var legacy = existing.Where(e => !canonicalTitles.Contains(e.Title) && !e.ExamType.Contains("Practice")).ToList();
+        var legacy = existing
+            .Where(e => !canonicalTitles.Contains(e.Title) && !e.ExamType.Contains("Practice"))
+            .ToList();
         if (legacy.Count > 0)
         {
             db.Exams.RemoveRange(legacy);
             await db.SaveChangesAsync();
         }
 
-        var existingTitles = (await db.Exams.AsNoTracking().Select(e => e.Title).ToListAsync()).ToHashSet();
-        var toAdd = canonical.Where(e => !existingTitles.Contains(e.Title)).ToList();
-        if (toAdd.Count > 0)
+        var existingByTitle = (await db.Exams.ToListAsync())
+            .Where(e => canonicalTitles.Contains(e.Title))
+            .GroupBy(e => e.Title)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var changed = false;
+        foreach (var c in canonical)
         {
-            db.Exams.AddRange(toAdd);
+            if (existingByTitle.TryGetValue(c.Title, out var ex))
+            {
+                if (ex.ExamType != c.ExamType)
+                {
+                    ex.ExamType = c.ExamType;
+                    changed = true;
+                }
+            }
+            else
+            {
+                db.Exams.Add(c);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
             await db.SaveChangesAsync();
         }
+    }
+
+    private static Exam BuildCuratedSetFromPassages(
+        string lang,
+        string level,
+        int setNumber,
+        ReadingPassage primary,
+        ReadingPassage secondary,
+        ReadingPassage? tertiary)
+    {
+        var (examType, certName, baseDur, passPct, baseXp) = GetCertSpec(lang, level);
+        var isSet3 = setNumber == 3;
+        var partLabel = isSet3 ? "Bộ 3 · Thi thử Online" : "Bộ 2 · Sưu tầm";
+
+        var g1 = SafeDeserialize<List<ReadingGlossaryEntryDto>>(primary.GlossaryJson) ?? new();
+        var g2 = SafeDeserialize<List<ReadingGlossaryEntryDto>>(secondary.GlossaryJson) ?? new();
+        var g3 = tertiary != null ? (SafeDeserialize<List<ReadingGlossaryEntryDto>>(tertiary.GlossaryJson) ?? new()) : new();
+        var allGloss = g1.Concat(g2).Concat(g3).GroupBy(x => x.Word.ToLowerInvariant()).Select(g => g.First()).ToList();
+
+        var q1 = SafeDeserialize<List<ReadingQuestionDto>>(primary.QuestionsJson) ?? new();
+        var q2 = SafeDeserialize<List<ReadingQuestionDto>>(secondary.QuestionsJson) ?? new();
+
+        var p1Paras = primary.ContentText.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+        var p2Paras = secondary.ContentText.Split("\n\n", StringSplitOptions.RemoveEmptyEntries);
+
+        var exam = new Exam
+        {
+            LanguageCode = lang,
+            LevelTag = level,
+            ExamType = $"{examType} · {partLabel}",
+            Title = isSet3
+                ? $"{level}: Đề thi thử Bộ 3 — Thi thử Online Tổng lực ({certName})"
+                : $"{level}: Đề thi thử Bộ 2 — Sưu tầm Thực tế ({certName})",
+            Description = isSet3
+                ? $"Đề thi thử tổng lực chuẩn {certName} (15 câu · 4 phần: Nghe hiểu thực tế, Từ vựng/Ngữ pháp ngữ cảnh, 2 bài Đọc hiểu & Viết)."
+                : $"Bộ đề sưu tầm thực tế chuẩn {certName} (12 câu · 4 phần: Nghe hội thoại/văn bản, Từ vựng ngữ cảnh, Đọc hiểu & Viết).",
+            DurationMinutes = isSet3 ? Math.Max(22, baseDur) : Math.Max(18, baseDur - 5),
+            PassScorePercent = passPct,
+            XpReward = isSet3 ? baseXp + 25 : baseXp + 10
+        };
+
+        int order = 0;
+
+        // 1. LISTENING SECTION (3 Qs in Set 2, 4 Qs in Set 3)
+        int listenCount = isSet3 ? 4 : 3;
+        for (int i = 0; i < listenCount && i < allGloss.Count; i++)
+        {
+            var target = allGloss[i];
+            var sourceText = i % 2 == 0
+                ? (p1Paras.ElementAtOrDefault(i % Math.Max(1, p1Paras.Length)) ?? primary.ContentText)
+                : (p2Paras.ElementAtOrDefault(i % Math.Max(1, p2Paras.Length)) ?? secondary.ContentText);
+
+            var distractors = allGloss
+                .Where(g => !string.Equals(g.Word, target.Word, StringComparison.OrdinalIgnoreCase)
+                         && !string.Equals(g.MeaningVi, target.MeaningVi, StringComparison.OrdinalIgnoreCase))
+                .Skip((i * 2) % Math.Max(1, allGloss.Count - 3))
+                .Take(3)
+                .ToList();
+            if (distractors.Count < 3)
+                distractors = allGloss.Where(g => g.Word != target.Word).Take(3).ToList();
+
+            var opts = RotateOptions(distractors.Select(d => d.MeaningVi).Append(target.MeaningVi).ToList(), i + setNumber);
+            var snippet = sourceText.Length > 210 ? sourceText[..210] + "..." : sourceText;
+
+            exam.Questions.Add(new ExamQuestion
+            {
+                ExamId = exam.Id,
+                OrderIndex = order++,
+                Section = ExamSkillSection.Listening,
+                AudioText = snippet,
+                Prompt = $"[Phần Nghe {i + 1} · {examType}] Nghe đoạn audio và chọn nghĩa đúng nhất của từ khóa \"{target.Word}\" xuất hiện trong bài:",
+                OptionsJson = J(opts),
+                CorrectAnswer = target.MeaningVi,
+                ExplanationVi = $"Từ khóa \"{target.Word}\" ({target.Phonetic}, {target.PartOfSpeech}) mang nghĩa: {target.MeaningVi}.",
+                Points = 10
+            });
+        }
+
+        // 2. VOCABULARY / GRAMMAR IN CONTEXT (3 Qs)
+        for (int i = 0; i < 3 && (i + listenCount) < allGloss.Count; i++)
+        {
+            var target = allGloss[i + listenCount];
+            var distractors = allGloss
+                .Where(g => g.Word != target.Word)
+                .Skip((i * 3 + 1) % Math.Max(1, allGloss.Count - 3))
+                .Take(3)
+                .ToList();
+            if (distractors.Count < 3)
+                distractors = allGloss.Where(g => g.Word != target.Word).Take(3).ToList();
+
+            var rawPara = primary.ContentText.Contains(target.Word, StringComparison.OrdinalIgnoreCase)
+                ? primary.ContentText
+                : secondary.ContentText;
+            var sentence = ExtractSentenceContaining(rawPara, target.Word);
+            var blanked = sentence.Replace(target.Word, "______", StringComparison.OrdinalIgnoreCase);
+
+            var opts = RotateOptions(distractors.Select(d => d.Word).Append(target.Word).ToList(), i + 2 + setNumber);
+
+            exam.Questions.Add(new ExamQuestion
+            {
+                ExamId = exam.Id,
+                OrderIndex = order++,
+                Section = ExamSkillSection.Vocabulary,
+                PassageExcerpt = blanked,
+                Prompt = $"[Từ vựng & Ngữ cảnh · {examType}] Chọn từ phù hợp điền vào chỗ trống (Nghĩa: {target.MeaningVi}):",
+                OptionsJson = J(opts),
+                CorrectAnswer = target.Word,
+                ExplanationVi = $"Đáp án đúng là \"{target.Word}\" ({target.Phonetic}) — {target.MeaningVi}. Câu đầy đủ: \"{sentence}\".",
+                Points = 10
+            });
+        }
+
+        // 3. READING COMPREHENSION SECTION (3 Qs from Primary in Set 2; 6 Qs from Primary + Secondary in Set 3!)
+        foreach (var rq in q1.Take(3))
+        {
+            var correctOpt = rq.Options.ElementAtOrDefault(rq.CorrectIndex) ?? rq.Options.FirstOrDefault() ?? "";
+            exam.Questions.Add(new ExamQuestion
+            {
+                ExamId = exam.Id,
+                OrderIndex = order++,
+                Section = ExamSkillSection.Reading,
+                PassageExcerpt = $"【{primary.Title}】\n{primary.ContentText}",
+                Prompt = $"[Đọc hiểu · {primary.Topic}] {rq.Question}",
+                OptionsJson = J(rq.Options),
+                CorrectAnswer = correctOpt,
+                ExplanationVi = rq.ExplanationVi,
+                Points = 10
+            });
+        }
+
+        if (isSet3)
+        {
+            foreach (var rq in q2.Take(3))
+            {
+                var correctOpt = rq.Options.ElementAtOrDefault(rq.CorrectIndex) ?? rq.Options.FirstOrDefault() ?? "";
+                exam.Questions.Add(new ExamQuestion
+                {
+                    ExamId = exam.Id,
+                    OrderIndex = order++,
+                    Section = ExamSkillSection.Reading,
+                    PassageExcerpt = $"【{secondary.Title}】\n{secondary.ContentText}",
+                    Prompt = $"[Đọc hiểu Phần 2 · {secondary.Topic}] {rq.Question}",
+                    OptionsJson = J(rq.Options),
+                    CorrectAnswer = correctOpt,
+                    ExplanationVi = rq.ExplanationVi,
+                    Points = 10
+                });
+            }
+        }
+
+        // 4. WRITING / EXPRESSION SECTION (3 Qs in Set 2, 2 Qs in Set 3 -> exact 12 & 15 Qs!)
+        int writeCount = isSet3 ? 2 : 3;
+        var writeStart = Math.Max(0, allGloss.Count - writeCount);
+        for (int i = 0; i < writeCount && (writeStart + i) < allGloss.Count; i++)
+        {
+            var target = allGloss[writeStart + i];
+            var distractors = allGloss
+                .Where(g => g.Word != target.Word)
+                .Skip((i * 2) % Math.Max(1, allGloss.Count - 3))
+                .Take(3)
+                .ToList();
+            if (distractors.Count < 3)
+                distractors = allGloss.Where(g => g.Word != target.Word).Take(3).ToList();
+
+            var opts = RotateOptions(distractors.Select(d => d.Word).Append(target.Word).ToList(), i + 1 + setNumber);
+            var hint = !string.IsNullOrWhiteSpace(target.Phonetic) ? $" [{target.Phonetic}]" : "";
+
+            exam.Questions.Add(new ExamQuestion
+            {
+                ExamId = exam.Id,
+                OrderIndex = order++,
+                Section = ExamSkillSection.Writing,
+                Prompt = $"[Viết & Dùng từ chính xác · {examType}] Để diễn đạt \"{target.MeaningVi}\" ({target.PartOfSpeech}){hint} trong bài viết chuẩn {level}, cách viết nào chính xác?",
+                OptionsJson = J(opts),
+                CorrectAnswer = target.Word,
+                ExplanationVi = $"Cách viết chuẩn: \"{target.Word}\" ({target.Phonetic}, {target.PartOfSpeech}) — {target.MeaningVi}.",
+                Points = 10
+            });
+        }
+
+        return exam;
+    }
+
+    private static string ExtractSentenceContaining(string fullText, string word)
+    {
+        var chunks = fullText.Split(new[] { '\n', '.', '!', '?', '。', '！', '？' }, StringSplitOptions.RemoveEmptyEntries);
+        var match = chunks.FirstOrDefault(c => c.Contains(word, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(match)) return match.Trim();
+        return fullText.Length > 160 ? fullText[..160].Trim() : fullText.Trim();
+    }
+
+    private static List<string> RotateOptions(List<string> items, int seed)
+    {
+        var list = items.Distinct().ToList();
+        if (list.Count <= 1) return list;
+        int shift = Math.Abs(seed) % list.Count;
+        return list.Skip(shift).Concat(list.Take(shift)).ToList();
     }
 
     /// <summary>
@@ -99,7 +344,6 @@ public static class ExamCatalog
         questionCount = Math.Clamp(questionCount, 6, Math.Min(20, pool.Count));
 
         var rng = Random.Shared;
-        // Prefer items that have real contextual example sentences!
         var withExamples = pool.Where(p => !string.IsNullOrWhiteSpace(p.ExamplesJson) && p.ExamplesJson.Length > 10).OrderBy(_ => rng.Next()).ToList();
         var others = pool.Where(p => string.IsNullOrWhiteSpace(p.ExamplesJson) || p.ExamplesJson.Length <= 10).OrderBy(_ => rng.Next()).ToList();
         var selected = withExamples.Concat(others).Take(questionCount).ToList();
@@ -107,13 +351,13 @@ public static class ExamCatalog
         var exam = new Exam
         {
             LanguageCode = languageCode.ToLowerInvariant(),
-            Title = $"Đề luyện thêm chuẩn {examType} #{rng.Next(100, 999)} ({questionCount} câu)",
-            Description = $"Đề luyện tập bổ sung chuẩn {examType} (Nghe hiểu ngữ cảnh · Ngữ pháp/Từ vựng · Đọc điền từ · Viết).",
+            Title = $"{levelTag}: Đề thi thử Bộ mở rộng #{rng.Next(100, 999)} ({questionCount} câu)",
+            Description = $"Đề thi thử tạo tự động chuẩn {examType} (Nghe hiểu ngữ cảnh · Ngữ pháp/Từ vựng · Đọc điền từ · Viết).",
             LevelTag = levelTag,
             ExamType = $"{examType} · Practice",
-            DurationMinutes = Math.Max(10, questionCount),
+            DurationMinutes = Math.Max(12, questionCount),
             PassScorePercent = passPct,
-            XpReward = Math.Max(70, questionCount * 7)
+            XpReward = Math.Max(75, questionCount * 7)
         };
 
         int listenEnd = Math.Max(2, questionCount / 4);
