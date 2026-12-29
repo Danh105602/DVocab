@@ -208,12 +208,8 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        // 4. Seed Reading Passages if missing
-        if (!await db.ReadingPassages.AnyAsync())
-        {
-            db.ReadingPassages.AddRange(CreateReadingPassages());
-            await db.SaveChangesAsync();
-        }
+        // 4. Seed all 24 Real-World Reading Passages (4 languages x 6 proficiency levels)
+        await ReadingCatalog.EnsureAllLevelPassagesAsync(db);
 
         // 5. Seed all 24 Authentic International Certification Exams (Cambridge/IELTS A1–C2, HSK 1–6, TOPIK 1–6, Goethe A1–C2)
         await ExamCatalog.EnsureAllLevelExamsAsync(db);
@@ -322,104 +318,4 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
     }
-
-    private static List<ReadingPassage> CreateReadingPassages() => new()
-    {
-        new ReadingPassage
-        {
-            LanguageCode = "en",
-            Title = "The Science Behind Daily Learning Streaks",
-            LevelTag = "B2",
-            Topic = "Tâm lý học & Học tập",
-            ContentText = "Consistency is often more powerful than intensity when mastering a new language. Research in cognitive psychology shows that spending fifteen focused minutes every day creates resilient neural pathways. Spaced repetition acts as a catalyst for long-term memory, helping learners retain vocabulary without feeling overwhelmed. When learners collaborate in small study groups, accountability keeps their daily streak alive even on busy days.",
-            PhoneticText = "",
-            TranslationVi = "Sự đều đặn thường mạnh mẽ hơn cường độ cao khi chinh phục một ngoại ngữ mới. Nghiên cứu tâm lý học nhận thức cho thấy dành 15 phút tập trung mỗi ngày tạo nên các liên kết thần kinh bền vững. Lặp ngắt quãng đóng vai trò chất xúc tác cho trí nhớ dài hạn, giúp người học giữ từ vựng mà không bị quá tải. Khi người học cộng tác trong các nhóm nhỏ, tinh thần trách nhiệm giúp giữ chuỗi streak mỗi ngày ngay cả trong những ngày bận rộn.",
-            GlossaryJson = J(new[]
-            {
-                new ReadingGlossaryEntryDto { Word = "Consistency", Phonetic = "/kənˈsɪs.tən.si/", MeaningVi = "Sự kiên định, đều đặn", PartOfSpeech = "noun" },
-                new ReadingGlossaryEntryDto { Word = "resilient", Phonetic = "/rɪˈzɪl.jənt/", MeaningVi = "Bền vững, kiên cường", PartOfSpeech = "adj" },
-                new ReadingGlossaryEntryDto { Word = "catalyst", Phonetic = "/ˈkæt.əl.ɪst/", MeaningVi = "Chất xúc tác", PartOfSpeech = "noun" },
-                new ReadingGlossaryEntryDto { Word = "retain", Phonetic = "/rɪˈteɪn/", MeaningVi = "Lưu giữ, ghi nhớ", PartOfSpeech = "verb" },
-                new ReadingGlossaryEntryDto { Word = "collaborate", Phonetic = "/kəˈlæb.ə.reɪt/", MeaningVi = "Cộng tác, học cùng nhau", PartOfSpeech = "verb" },
-                new ReadingGlossaryEntryDto { Word = "accountability", Phonetic = "/əˌkaʊn.təˈbɪl.ə.ti/", MeaningVi = "Tinh thần trách nhiệm", PartOfSpeech = "noun" }
-            }),
-            QuestionsJson = J(new[]
-            {
-                new ReadingQuestionDto { Id = "en-q1", Question = "According to the passage, what is often more powerful than intensity?", Options = new() { "Memorizing long lists once a month", "Daily consistency", "Watching movies without subtitles", "Studying only before exams" }, CorrectIndex = 1, ExplanationVi = "Câu đầu bài khẳng định: 'Consistency is often more powerful than intensity'." },
-                new ReadingQuestionDto { Id = "en-q2", Question = "What role does spaced repetition play?", Options = new() { "It replaces speaking practice", "It acts as a catalyst for long-term memory", "It increases stress", "It shortens study groups" }, CorrectIndex = 1, ExplanationVi = "Đoạn văn nêu rõ: 'Spaced repetition acts as a catalyst for long-term memory'." }
-            }),
-            EstimatedMinutes = 4, XpReward = 40
-        },
-        new ReadingPassage
-        {
-            LanguageCode = "ko",
-            Title = "서울의 작은 카페에서 한국어 공부하기",
-            LevelTag = "TOPIK 2",
-            Topic = "Đời sống Seoul",
-            ContentText = "주말마다 저는 집 근처의 조용한 카페에 갑니다. 이 카페는 분위기가 아주 좋고 커피도 맛있어서 제가 가장 좋아하는 곳입니다. 저는 오늘 친구와 함께 토픽 시험을 준비하기로 약속했습니다. 새로운 단어를 매일 복습하고 서로 질문하면 한국어를 더 쉽게 이해할 수 있습니다.",
-            PhoneticText = "Jumalmada jeoneun jip geuncheoui joyonghan kapee gamnida. I kapeneun bunwigiga aju joko keopido masisseoseo jega gajang joahaneun gosimnida. Jeoneun oneul chinguwa hamkke topik siheomeul junbihagiro yaksokhaesseumnida.",
-            TranslationVi = "Mỗi cuối tuần tôi đều đến quán cà phê yên tĩnh gần nhà. Quán này có bầu không khí rất tuyệt và cà phê cũng ngon nên là nơi tôi thích nhất. Hôm nay tôi đã hẹn cùng bạn ôn thi TOPIK. Nếu mỗi ngày ôn tập từ mới và hỏi nhau thì có thể hiểu tiếng Hàn dễ dàng hơn.",
-            GlossaryJson = J(new[]
-            {
-                new ReadingGlossaryEntryDto { Word = "분위기", Phonetic = "bunwigi", MeaningVi = "Bầu không khí", PartOfSpeech = "명사" },
-                new ReadingGlossaryEntryDto { Word = "준비하기로", Phonetic = "junbihagiro", MeaningVi = "Quyết định/hẹn chuẩn bị", PartOfSpeech = "동사" },
-                new ReadingGlossaryEntryDto { Word = "약속했습니다", Phonetic = "yaksokhaesseumnida", MeaningVi = "Đã hứa hẹn", PartOfSpeech = "동사" },
-                new ReadingGlossaryEntryDto { Word = "복습하고", Phonetic = "bokseuphago", MeaningVi = "Ôn tập và...", PartOfSpeech = "동사" },
-                new ReadingGlossaryEntryDto { Word = "이해할", Phonetic = "ihaehal", MeaningVi = "Hiểu", PartOfSpeech = "동사" }
-            }),
-            QuestionsJson = J(new[]
-            {
-                new ReadingQuestionDto { Id = "ko-q1", Question = "글쓴이는 왜 이 카페를 가장 좋아합니까? (Vì sao tác giả thích quán cà phê này nhất?)", Options = new() { "가격이 가장 싸서", "분위기가 좋고 커피가 맛있어서", "친구가 일하는 곳이라서", "집에서 멀어서" }, CorrectIndex = 1, ExplanationVi = "Trong bài viết: '분위기가 아주 좋고 커피도 맛있어서' (không khí rất tốt và cà phê ngon)." },
-                new ReadingQuestionDto { Id = "ko-q2", Question = "오늘 글쓴이는 친구와 무엇을 하기로 약속했습니까?", Options = new() { "영화를 보기", "토픽 시험을 준비하기", "쇼핑하기", "운동하기" }, CorrectIndex = 1, ExplanationVi = "Câu 3: '친구와 함께 토픽 시험을 준비하기로 약속했습니다' (hẹn cùng ôn thi TOPIK)." }
-            }),
-            EstimatedMinutes = 5, XpReward = 45
-        },
-        new ReadingPassage
-        {
-            LanguageCode = "zh",
-            Title = "坚持学习汉语的秘诀",
-            LevelTag = "HSK 3",
-            Topic = "Kinh nghiệm học tập",
-            ContentText = "很多学生觉得汉字很难，但其实只要找到好方法，学习汉语会变得很有趣。我每天早上都会花二十分钟复习生词，并且和学习小组的朋友交流。好的学习环境加上每天的坚持，让我在半年内就顺利通过了HSK三级考试。",
-            PhoneticText = "Hěnduō xuéshēng juéde Hànzì hěn nán, dàn qíshí zhǐyào zhǎodào hǎo fāngfǎ, xuéxí Hànyǔ huì biànde hěn yǒuqù. Wǒ měitiān zǎoshang dōu huì huā èrshí fēnzhōng fùxí shēngcí, bìngqiě hé xuéxí xiǎozǔ de péngyou jiāoliú.",
-            TranslationVi = "Nhiều học viên thấy chữ Hán rất khó, nhưng thật ra chỉ cần tìm được phương pháp tốt thì học tiếng Trung sẽ trở nên rất thú vị. Mỗi sáng tôi đều dành 20 phút ôn từ mới và giao lưu với bạn bè trong nhóm học. Môi trường học tốt cộng với sự kiên trì mỗi ngày giúp tôi đỗ HSK 3 thuận lợi chỉ trong nửa năm.",
-            GlossaryJson = J(new[]
-            {
-                new ReadingGlossaryEntryDto { Word = "坚持", Phonetic = "jiānchí", MeaningVi = "Kiên trì", PartOfSpeech = "动词" },
-                new ReadingGlossaryEntryDto { Word = "学习", Phonetic = "xuéxí", MeaningVi = "Học tập", PartOfSpeech = "动词" },
-                new ReadingGlossaryEntryDto { Word = "交流", Phonetic = "jiāoliú", MeaningVi = "Giao lưu, trao đổi", PartOfSpeech = "动词" },
-                new ReadingGlossaryEntryDto { Word = "环境", Phonetic = "huánjìng", MeaningVi = "Môi trường", PartOfSpeech = "名词" },
-                new ReadingGlossaryEntryDto { Word = "复习", Phonetic = "fùxí", MeaningVi = "Ôn tập", PartOfSpeech = "动词" }
-            }),
-            QuestionsJson = J(new[]
-            {
-                new ReadingQuestionDto { Id = "zh-q1", Question = "作者每天早上花多长时间复习生词？ (Tác giả dành bao lâu mỗi sáng để ôn từ mới?)", Options = new() { "十分钟", "二十分钟", "一个小时", "两小时" }, CorrectIndex = 1, ExplanationVi = "Câu 2: '我每天早上都会花二十分钟复习生词' (20 phút)." },
-                new ReadingQuestionDto { Id = "zh-q2", Question = "作者在多长时间内通过了HSK三级考试？", Options = new() { "一个月", "三个月", "半年 (nửa năm)", "两年" }, CorrectIndex = 2, ExplanationVi = "Câu cuối: '在半年内就顺利通过了HSK三级考试'." }
-            }),
-            EstimatedMinutes = 5, XpReward = 45
-        },
-        new ReadingPassage
-        {
-            LanguageCode = "de",
-            Title = "Ein neues Erlebnis in Berlin",
-            LevelTag = "A2–B1",
-            Topic = "Cuộc sống tại Đức",
-            ContentText = "Letzten Sommer habe ich eine wichtige Entscheidung getroffen: Ich bin für einen Sprachkurs nach Berlin gefahren. Am Anfang war es nicht einfach, alle Menschen schnell zu verstehen, aber meine Lehrerin konnte jede Grammatikregel sehr klar erklären. Durch meine Lerngruppe habe ich viele internationale Freunde kennengelernt und wertvolle Erfahrung gesammelt.",
-            PhoneticText = "",
-            TranslationVi = "Mùa hè năm ngoái tôi đã đưa ra một quyết định quan trọng: tôi đã đến Berlin tham gia một khóa học tiếng. Ban đầu thật không dễ để hiểu nhanh mọi người, nhưng cô giáo đã giải thích mọi quy tắc ngữ pháp rất rõ ràng. Nhờ nhóm học tập, tôi đã làm quen nhiều bạn bè quốc tế và tích lũy được kinh nghiệm quý báu.",
-            GlossaryJson = J(new[]
-            {
-                new ReadingGlossaryEntryDto { Word = "Entscheidung", Phonetic = "/ɛntˈʃaɪ̯dʊŋ/", MeaningVi = "Sự quyết định (die)", PartOfSpeech = "Nomen (f.)" },
-                new ReadingGlossaryEntryDto { Word = "verstehen", Phonetic = "/fɛɐ̯ˈʃteːən/", MeaningVi = "Hiểu", PartOfSpeech = "Verb" },
-                new ReadingGlossaryEntryDto { Word = "erklären", Phonetic = "/ɛɐ̯ˈklɛːʁən/", MeaningVi = "Giải thích", PartOfSpeech = "Verb" },
-                new ReadingGlossaryEntryDto { Word = "Erfahrung", Phonetic = "/ɛɐ̯ˈfaːʁʊŋ/", MeaningVi = "Kinh nghiệm (die)", PartOfSpeech = "Nomen (f.)" }
-            }),
-            QuestionsJson = J(new[]
-            {
-                new ReadingQuestionDto { Id = "de-q1", Question = "Warum ist der Autor nach Berlin gefahren? (Tại sao tác giả đến Berlin?)", Options = new() { "Für einen Urlaub am Strand", "Für einen Sprachkurs", "Für ein Fußballspiel", "Für ein Konzert" }, CorrectIndex = 1, ExplanationVi = "Câu 1: 'Ich bin für einen Sprachkurs nach Berlin gefahren' (để tham gia khóa học tiếng)." },
-                new ReadingQuestionDto { Id = "de-q2", Question = "Wie hat die Lehrerin die Grammatikregeln erklärt?", Options = new() { "Sehr kompliziert", "Gar nicht", "Sehr klar", "Zu schnell" }, CorrectIndex = 2, ExplanationVi = "Câu 2: 'meine Lehrerin konnte jede Grammatikregel sehr klar erklären'." }
-            }),
-            EstimatedMinutes = 5, XpReward = 45
-        }
-    };
 }

@@ -1,23 +1,113 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BookOpen, Volume2, CheckCircle2, Sparkles, Languages, Eye, EyeOff } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  Volume2,
+  Square,
+  CheckCircle2,
+  Sparkles,
+  Languages,
+  Eye,
+  EyeOff,
+  Clock,
+  RotateCcw,
+  ArrowRight,
+  Bookmark,
+  FileText,
+  Type,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
-import { LANG_META, type LanguageCode, type ReadingGlossaryEntryDto, type ReadingPassageDto } from "@/lib/types";
+import FlagIcon from "@/components/FlagIcon";
+import {
+  type LanguageCode,
+  type ReadingGlossaryEntryDto,
+  type ReadingPassageDto,
+} from "@/lib/types";
 
 interface Props {
   activeLanguage: LanguageCode | "all";
   onStreakUpdated: () => void;
 }
 
+const LANGUAGES: {
+  code: LanguageCode;
+  name: string;
+  system: string;
+  levels: { tag: string; label: string }[];
+}[] = [
+  {
+    code: "en",
+    name: "Tiếng Anh",
+    system: "Cambridge CEFR · A1 → C2",
+    levels: [
+      { tag: "A1", label: "Sơ nhập" },
+      { tag: "A2", label: "Sơ cấp" },
+      { tag: "B1", label: "Trung cấp" },
+      { tag: "B2", label: "IELTS 6.5" },
+      { tag: "C1", label: "IELTS 8.0" },
+      { tag: "C2", label: "Bậc thầy" },
+    ],
+  },
+  {
+    code: "zh",
+    name: "Tiếng Trung",
+    system: "Chuẩn HSK 1 → 6",
+    levels: [
+      { tag: "HSK 1", label: "Nhập môn" },
+      { tag: "HSK 2", label: "Sơ cấp" },
+      { tag: "HSK 3", label: "Trung cấp I" },
+      { tag: "HSK 4", label: "Trung cấp II" },
+      { tag: "HSK 5", label: "Cao cấp I" },
+      { tag: "HSK 6", label: "Bậc thầy" },
+    ],
+  },
+  {
+    code: "ko",
+    name: "Tiếng Hàn",
+    system: "Chuẩn TOPIK 1 → 6",
+    levels: [
+      { tag: "TOPIK 1", label: "Sơ cấp I" },
+      { tag: "TOPIK 2", label: "Sơ cấp II" },
+      { tag: "TOPIK 3", label: "Trung cấp I" },
+      { tag: "TOPIK 4", label: "Trung cấp II" },
+      { tag: "TOPIK 5", label: "Cao cấp I" },
+      { tag: "TOPIK 6", label: "Bậc thầy" },
+    ],
+  },
+  {
+    code: "de",
+    name: "Tiếng Đức",
+    system: "Goethe A1 → C2",
+    levels: [
+      { tag: "A1", label: "Start Deutsch" },
+      { tag: "A2", label: "Sơ cấp" },
+      { tag: "B1", label: "Trung cấp" },
+      { tag: "B2", label: "Công sở" },
+      { tag: "C1", label: "TestDaF" },
+      { tag: "C2", label: "Bản xứ GDS" },
+    ],
+  },
+];
+
+const OPTION_LETTERS = ["A", "B", "C", "D"];
+
 export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props) {
-  const [passages, setPassages] = useState<ReadingPassageDto[]>([]);
-  const [selected, setSelected] = useState<ReadingPassageDto | null>(null);
+  const [allPassages, setAllPassages] = useState<ReadingPassageDto[]>([]);
+  const [selectedLang, setSelectedLang] = useState<LanguageCode>(
+    activeLanguage === "all" ? "en" : activeLanguage
+  );
+  const [selectedLevel, setSelectedLevel] = useState<string>("A1");
   const [selectedGlossary, setSelectedGlossary] = useState<ReadingGlossaryEntryDto | null>(null);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showPhonetic, setShowPhonetic] = useState(true);
+  const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
+  const [speechRate, setSpeechRate] = useState<number>(0.95);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [completedIds, setCompletedIds] = useState<Record<string, number>>({});
   const [result, setResult] = useState<{
     correctCount: number;
     totalQuestions: number;
@@ -25,30 +115,101 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     xpAwarded: number;
   } | null>(null);
   const [startTime, setStartTime] = useState(Date.now());
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (activeLanguage !== "all") {
+      setSelectedLang(activeLanguage);
+      const langMeta = LANGUAGES.find((l) => l.code === activeLanguage);
+      if (langMeta) setSelectedLevel(langMeta.levels[0].tag);
+    }
+  }, [activeLanguage]);
 
   useEffect(() => {
     setLoading(true);
     api
-      .getReadingPassages(activeLanguage)
+      .getReadingPassages("all")
       .then((data) => {
-        setPassages(data);
-        setSelected(data[0] || null);
-        setAnswers({});
-        setResult(null);
-        setSelectedGlossary(null);
-        setStartTime(Date.now());
+        setAllPassages(data);
       })
       .finally(() => setLoading(false));
-  }, [activeLanguage]);
+  }, []);
 
-  function selectPassage(p: ReadingPassageDto) {
-    setSelected(p);
+  const langConfig = useMemo(
+    () => LANGUAGES.find((l) => l.code === selectedLang) || LANGUAGES[0],
+    [selectedLang]
+  );
+
+  const langPassages = useMemo(
+    () => allPassages.filter((p) => p.languageCode === selectedLang),
+    [allPassages, selectedLang]
+  );
+
+  const selected = useMemo(() => {
+    return (
+      langPassages.find((p) => p.levelTag === selectedLevel) ||
+      langPassages[0] ||
+      null
+    );
+  }, [langPassages, selectedLevel]);
+
+  // Reset quiz & timer whenever the active passage changes
+  useEffect(() => {
     setAnswers({});
     setResult(null);
     setSelectedGlossary(null);
     setShowTranslation(false);
     setStartTime(Date.now());
+    setElapsedSec(0);
+    stopAudio();
+  }, [selected?.id]);
+
+  // Live reading elapsed timer
+  useEffect(() => {
+    if (!selected || result) return;
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - startTime) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [selected, result, startTime]);
+
+  function stopAudio() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }
+
+  function handleReadAloud() {
+    if (!selected) return;
+    if (isSpeaking) {
+      stopAudio();
+      return;
+    }
+    setIsSpeaking(true);
+    speakText(selected.contentText, selected.languageCode, speechRate);
+    // Reset button cleanly if browser speech finishes
+    window.setTimeout(() => {
+      if (typeof window !== "undefined" && !window.speechSynthesis?.speaking) {
+        setIsSpeaking(false);
+      }
+    }, 3000);
+  }
+
+  function switchLanguage(code: LanguageCode) {
+    stopAudio();
+    setSelectedLang(code);
+    const meta = LANGUAGES.find((l) => l.code === code);
+    if (meta) setSelectedLevel(meta.levels[0].tag);
+  }
+
+  function goToNextLevel() {
+    const idx = langConfig.levels.findIndex((lv) => lv.tag === selectedLevel);
+    if (idx >= 0 && idx < langConfig.levels.length - 1) {
+      setSelectedLevel(langConfig.levels[idx + 1].tag);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   async function handleSubmit() {
@@ -56,22 +217,37 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     const duration = Math.max(5, Math.round((Date.now() - startTime) / 1000));
     const res = await api.submitReading(selected.id, answers, duration);
     setResult(res);
+    setCompletedIds((prev) => ({
+      ...prev,
+      [selected.id]: Math.max(prev[selected.id] || 0, res.scorePercent),
+    }));
     onStreakUpdated();
   }
 
-  function renderInteractiveText(passage: ReadingPassageDto) {
-    const text = passage.contentText;
-    if (!passage.glossary.length) return <p className="leading-8 text-lg text-slate-100">{text}</p>;
+  function renderParagraphWithGlossary(paragraph: string, passage: ReadingPassageDto, pIdx: number) {
+    const sizeClass =
+      fontSize === "sm"
+        ? "text-[15px] leading-7"
+        : fontSize === "lg"
+        ? "text-[20px] leading-10"
+        : "text-[17px] leading-9";
 
-    // Highlight every glossary term so learners can click it for instant lookup
+    if (!passage.glossary.length) {
+      return (
+        <p key={pIdx} className={`${sizeClass} text-zinc-100`}>
+          {paragraph}
+        </p>
+      );
+    }
+
     const escaped = passage.glossary
       .map((g) => g.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .sort((a, b) => b.length - a.length);
     const regex = new RegExp(`(${escaped.join("|")})`, "gi");
-    const parts = text.split(regex);
+    const parts = paragraph.split(regex);
 
     return (
-      <p className="leading-9 text-lg text-slate-100">
+      <p key={pIdx} className={`${sizeClass} text-zinc-100`}>
         {parts.map((part, idx) => {
           const match = passage.glossary.find(
             (g) => g.word.toLowerCase() === part.toLowerCase()
@@ -84,12 +260,12 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
                 type="button"
                 onClick={() => {
                   setSelectedGlossary(match);
-                  speakText(match.word, passage.languageCode, 0.95);
+                  speakText(match.word, passage.languageCode, 0.9);
                 }}
-                className={`inline px-1.5 py-0.5 mx-0.5 rounded-lg border-b-2 transition-colors cursor-pointer ${
+                className={`inline px-1.5 py-0.5 mx-0.5 rounded-md border-b-2 font-medium transition-colors cursor-pointer ${
                   isActive
-                    ? "bg-indigo-600 text-white border-indigo-300"
-                    : "bg-indigo-500/20 text-indigo-200 border-indigo-400/70 hover:bg-indigo-500/35"
+                    ? "bg-[#3b66f5] text-white border-[#8ab4f8]"
+                    : "bg-[#243451] text-[#8ab4f8] border-[#4b6cb7] hover:bg-[#3b66f5] hover:text-white"
                 }`}
               >
                 {part}
@@ -102,153 +278,384 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     );
   }
 
-  if (loading) {
-    return <div className="p-8 text-center text-slate-400">Đang tải bài đọc hiểu...</div>;
+  function formatTimer(sec: number) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
+  const hasNextLevel =
+    langConfig.levels.findIndex((lv) => lv.tag === selectedLevel) <
+    langConfig.levels.length - 1;
+
+  if (loading) {
+    return (
+      <div className="p-10 text-center text-zinc-400 rounded-2xl bg-[#1e1f24] border border-[#2c2e36]">
+        Đang tải thư viện 24 bài đọc hiểu thực tế...
+      </div>
+    );
+  }
+
+  const contentParagraphs = selected
+    ? selected.contentText.split(/\n\n+/).filter(Boolean)
+    : [];
+  const translationParagraphs = selected
+    ? selected.translationVi.split(/\n\n+/).filter(Boolean)
+    : [];
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Passage Selector */}
-      <div className="lg:col-span-4 space-y-3">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-indigo-400" />
-          Thư viện Đọc hiểu ({passages.length})
-        </h2>
-        {passages.map((p) => {
-          const lang = LANG_META[p.languageCode];
-          const isSel = selected?.id === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => selectPassage(p)}
-              className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                isSel
-                  ? "bg-indigo-600/20 border-indigo-500 shadow-lg"
-                  : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${lang.badge}`}>
-                  {lang.emoji} {lang.name}
-                </span>
-                <span className="text-xs text-slate-400">{p.levelTag} · ~{p.estimatedMinutes} phút</span>
-              </div>
-              <h3 className="font-bold text-slate-100">{p.title}</h3>
-              <p className="text-xs text-slate-400 mt-1">Chủ đề: {p.topic} · +{p.xpReward} XP</p>
-            </button>
-          );
-        })}
+    <div className="space-y-6">
+      {/* ==================== PAGE HEADER ==================== */}
+      <div>
+        <h1 className="text-2xl font-bold text-[#7aa2f7] flex items-center gap-2.5">
+          <BookOpen className="w-6 h-6" />
+          Đọc hiểu Thực tế theo Ngôn ngữ &amp; Cấp bậc
+        </h1>
+        <p className="text-sm text-zinc-400 mt-1">
+          24 văn bản đời sống &amp; báo chí thực tế (Tin nhắn, Email đặt phòng/thuê nhà, Thông báo nhà ga, Bản tin thời sự, Tiểu luận) từ A1–C2, HSK 1–6, TOPIK 1–6. Chạm từ gạch chân để tra nghĩa &amp; nghe phát âm tức thì.
+        </p>
       </div>
 
-      {/* Active Reading Area */}
-      <div className="lg:col-span-8 space-y-5">
-        {selected ? (
-          <>
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold border ${LANG_META[selected.languageCode].badge}`}>
-                      {LANG_META[selected.languageCode].emoji} {LANG_META[selected.languageCode].name} · {selected.levelTag}
-                    </span>
-                    <span className="text-xs text-slate-400">Chạm vào từ gạch chân để tra nghĩa & nghe</span>
-                  </div>
-                  <h2 className="text-2xl font-bold text-white">{selected.title}</h2>
-                </div>
+      {/* ==================== STEP 1: LANGUAGE SELECTOR ==================== */}
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+          <h2 className="text-sm font-bold text-white">Bước 1 · Chọn ngôn ngữ đọc hiểu</h2>
+        </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => speakText(selected.contentText, selected.languageCode, 0.92)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" /> Nghe toàn bài
-                  </button>
-                  {selected.phoneticText && (
-                    <button
-                      type="button"
-                      onClick={() => setShowPhonetic((v) => !v)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
-                    >
-                      <Languages className="w-4 h-4" /> {showPhonetic ? "Ẩn phiên âm" : "Hiện phiên âm"}
-                    </button>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {LANGUAGES.map((lang) => {
+            const active = lang.code === selectedLang;
+            const count = allPassages.filter((p) => p.languageCode === lang.code).length;
+            return (
+              <button
+                key={lang.code}
+                type="button"
+                onClick={() => switchLanguage(lang.code)}
+                className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#243451] border-[#4b6cb7]"
+                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                }`}
+              >
+                <FlagIcon code={lang.code} className="w-8 h-5 rounded-[3px] shrink-0" />
+                <div className="min-w-0">
+                  <div className={`text-sm font-bold truncate ${active ? "text-[#8ab4f8]" : "text-white"}`}>
+                    {lang.name}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 truncate">
+                    {count} bài · {lang.system}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== STEP 2: 6-LEVEL TIER SELECTOR ==================== */}
+      <section className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+          <h2 className="text-sm font-bold text-white">
+            Bước 2 · Chọn cấp bậc ({langConfig.name})
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {langConfig.levels.map((lv) => {
+            const passage = langPassages.find((p) => p.levelTag === lv.tag);
+            const active = selected?.levelTag === lv.tag;
+            const bestScore = passage ? completedIds[passage.id] : undefined;
+
+            return (
+              <button
+                key={lv.tag}
+                type="button"
+                onClick={() => setSelectedLevel(lv.tag)}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                  active
+                    ? "bg-[#243451] border-[#4b6cb7]"
+                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`text-sm font-extrabold ${active ? "text-[#8ab4f8]" : "text-white"}`}>
+                    {lv.tag}
+                  </span>
+                  {bestScore != null ? (
+                    <span className="text-[10px] font-bold text-emerald-400">✓ {bestScore}%</span>
+                  ) : (
+                    <span className="text-[10px] text-zinc-500">~{passage?.estimatedMinutes ?? 4}p</span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowTranslation((v) => !v)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
-                  >
-                    {showTranslation ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    {showTranslation ? "Ẩn bản dịch" : "Xem bản dịch"}
-                  </button>
                 </div>
+                <div className="text-[11px] font-semibold text-zinc-300 truncate">
+                  {lv.label}
+                </div>
+                <div className="text-[10px] text-zinc-400 line-clamp-1">
+                  {passage?.topic || "Đọc hiểu thực tế"}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== STEP 3: INTERACTIVE READING STUDIO ==================== */}
+      {selected ? (
+        <div className="space-y-5">
+          {/* Article Card */}
+          <div className="rounded-2xl border border-[#2c2e36] bg-[#1e1f24] p-5 sm:p-7 space-y-5">
+            {/* Article Metadata & Reader Controls */}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#2c2e36] pb-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#243451] text-[#8ab4f8] text-xs font-bold">
+                    <FlagIcon code={selected.languageCode} className="w-4 h-3 rounded-[2px]" />
+                    {langConfig.name} · {selected.levelTag}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#272931] text-amber-300 text-xs font-semibold">
+                    <FileText className="w-3 h-3" /> {selected.topic}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
+                    <Clock className="w-3.5 h-3.5" /> {formatTimer(elapsedSec)} / ~{selected.estimatedMinutes} phút · +{selected.xpReward} XP
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                  {selected.title}
+                </h2>
               </div>
 
-              <div className="p-5 rounded-2xl bg-slate-950/70 border border-slate-800">
-                {renderInteractiveText(selected)}
-              </div>
-
-              {/* Instant Word Lookup Popover */}
-              {selectedGlossary && (
-                <div className="p-4 rounded-xl bg-indigo-950/60 border border-indigo-500/40 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold text-white">{selectedGlossary.word}</span>
-                      <span className="font-mono text-xs text-indigo-300">{selectedGlossary.phonetic}</span>
-                      <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">{selectedGlossary.partOfSpeech}</span>
-                    </div>
-                    <p className="text-sm text-emerald-300 font-medium mt-0.5">{selectedGlossary.meaningVi}</p>
-                  </div>
+              {/* Reader Utility Bar (Audio + Speed + Font + Phonetic + Translation) */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Audio Play / Stop + Speed */}
+                <div className="flex items-center rounded-xl bg-[#15161a] border border-[#2c2e36] p-0.5">
                   <button
                     type="button"
-                    onClick={() => speakText(selectedGlossary.word, selected.languageCode, 0.85)}
-                    className="p-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer"
+                    onClick={handleReadAloud}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      isSpeaking
+                        ? "bg-rose-600 text-white"
+                        : "bg-[#3b66f5] hover:bg-[#4c75ff] text-white"
+                    }`}
                   >
-                    <Volume2 className="w-4 h-4" />
+                    {isSpeaking ? (
+                      <>
+                        <Square className="w-3.5 h-3.5 fill-current" /> Dừng đọc
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5" /> Nghe bài
+                      </>
+                    )}
                   </button>
+                  {[0.75, 0.95, 1.2].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setSpeechRate(r)}
+                      className={`px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        speechRate === r ? "text-[#8ab4f8]" : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                      title={`Tốc độ đọc ${r}x`}
+                    >
+                      {r === 0.95 ? "1x" : `${r}x`}
+                    </button>
+                  ))}
                 </div>
-              )}
 
-              {showPhonetic && selected.phoneticText && (
-                <div className="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 text-sm text-indigo-200/90 font-mono leading-relaxed">
-                  {selected.phoneticText}
+                {/* Font Size */}
+                <div className="flex items-center rounded-xl bg-[#15161a] border border-[#2c2e36] p-0.5">
+                  {(["sm", "md", "lg"] as const).map((sz, i) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setFontSize(sz)}
+                      title="Đổi cỡ chữ bài đọc"
+                      className={`px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                        fontSize === sz
+                          ? "bg-[#243451] text-[#8ab4f8]"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {i === 0 ? "A-" : i === 1 ? "A" : "A+"}
+                    </button>
+                  ))}
                 </div>
-              )}
+
+                {selected.phoneticText && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPhonetic((v) => !v)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                      showPhonetic
+                        ? "bg-[#243451] border-[#4b6cb7] text-[#8ab4f8]"
+                        : "bg-[#272931] border-[#323542] text-zinc-300"
+                    }`}
+                  >
+                    <Languages className="w-3.5 h-3.5" />
+                    {showPhonetic ? "Ẩn phiên âm" : "Phiên âm"}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowTranslation((v) => !v)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                    showTranslation
+                      ? "bg-emerald-600/20 border-emerald-500/50 text-emerald-300"
+                      : "bg-[#272931] border-[#323542] text-zinc-300"
+                  }`}
+                >
+                  {showTranslation ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {showTranslation ? "Ẩn dịch song ngữ" : "Dịch song ngữ"}
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Reading Content (Single or Bilingual Side-by-Side) */}
+            <div
+              className={`grid gap-4 ${
+                showTranslation ? "grid-cols-1 xl:grid-cols-2" : "grid-cols-1"
+              }`}
+            >
+              <div className="p-5 sm:p-6 rounded-2xl bg-[#16171b] border border-[#2a2c34] space-y-4">
+                <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#8ab4f8]">
+                    <Type className="w-3.5 h-3.5" /> Văn bản gốc — chạm từ tô màu để tra nghĩa &amp; nghe
+                  </span>
+                  <span>{contentParagraphs.length} đoạn</span>
+                </div>
+                <div className="space-y-4">
+                  {contentParagraphs.map((para, pIdx) =>
+                    renderParagraphWithGlossary(para, selected, pIdx)
+                  )}
+                </div>
+              </div>
 
               {showTranslation && (
-                <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-700/40 text-sm text-emerald-100 leading-relaxed">
-                  <strong className="text-emerald-300 block mb-1">Bản dịch tiếng Việt:</strong>
-                  {selected.translationVi}
+                <div className="p-5 sm:p-6 rounded-2xl bg-[#16171b] border border-emerald-500/35 space-y-4">
+                  <div className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
+                    Bản dịch song ngữ Tiếng Việt
+                  </div>
+                  <div className="space-y-4 text-sm sm:text-[15px] leading-8 text-zinc-200">
+                    {translationParagraphs.map((tp, idx) => (
+                      <p key={idx}>{tp}</p>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* Comprehension Questions */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-5">
+            {/* Phonetic Reading Guide (for Chinese Pinyin / Korean Romanization) */}
+            {showPhonetic && selected.phoneticText && (
+              <div className="p-4 rounded-xl bg-[#15161a] border border-[#2a2c34] space-y-1.5">
+                <div className="text-[11px] font-bold text-[#8ab4f8] uppercase tracking-wider">
+                  Phiên âm đọc theo ({selected.languageCode === "zh" ? "Pinyin" : "Romanization"})
+                </div>
+                <p className="text-xs sm:text-sm font-mono text-zinc-300 leading-relaxed whitespace-pre-line">
+                  {selected.phoneticText}
+                </p>
+              </div>
+            )}
+
+            {/* Instant Word Lookup Popover */}
+            {selectedGlossary && (
+              <div className="p-4 rounded-xl bg-[#243451] border border-[#4b6cb7] flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-lg font-extrabold text-white">{selectedGlossary.word}</span>
+                    {selectedGlossary.phonetic && (
+                      <span className="font-mono text-xs text-[#8ab4f8]">{selectedGlossary.phonetic}</span>
+                    )}
+                    <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#16171b] text-zinc-300 font-semibold">
+                      {selectedGlossary.partOfSpeech}
+                    </span>
+                  </div>
+                  <p className="text-sm text-emerald-300 font-semibold">{selectedGlossary.meaningVi}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakText(selectedGlossary.word, selected.languageCode, 0.85)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" /> Nghe phát âm
+                </button>
+              </div>
+            )}
+
+            {/* Key Glossary Chips Bar */}
+            {selected.glossary.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
+                  <Bookmark className="w-3.5 h-3.5 text-amber-400" />
+                  Từ vựng trọng tâm trong bài ({selected.glossary.length} từ — bấm để nghe &amp; xem nghĩa):
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selected.glossary.map((g) => {
+                    const active = selectedGlossary?.word === g.word;
+                    return (
+                      <button
+                        key={g.word}
+                        type="button"
+                        onClick={() => {
+                          setSelectedGlossary(g);
+                          speakText(g.word, selected.languageCode, 0.9);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          active
+                            ? "bg-[#3b66f5] border-[#4c75ff] text-white"
+                            : "bg-[#16171b] border-[#2c2e36] text-zinc-200 hover:border-[#4b6cb7]"
+                        }`}
+                      >
+                        <span>{g.word}</span>
+                        <span className={`text-[11px] font-normal ${active ? "text-blue-100" : "text-zinc-400"}`}>
+                          · {g.meaningVi}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ==================== COMPREHENSION QUIZ ==================== */}
+          <div className="rounded-2xl border border-[#2c2e36] bg-[#1e1f24] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                Câu hỏi Đọc hiểu
+                Câu hỏi Kiểm tra Đọc hiểu ({selected.questions.length} câu · {selected.levelTag})
               </h3>
+              <span className="text-xs text-zinc-400">
+                Đã trả lời: {Object.keys(answers).length}/{selected.questions.length}
+              </span>
+            </div>
 
+            <div className="space-y-4">
               {selected.questions.map((q, qIdx) => {
                 const chosen = answers[q.id];
                 return (
-                  <div key={q.id} className="space-y-2.5 p-4 rounded-xl bg-slate-950/60 border border-slate-800">
-                    <p className="font-semibold text-slate-100">
-                      Câu {qIdx + 1}: {q.question}
+                  <div
+                    key={q.id}
+                    className="space-y-3 p-4 rounded-xl bg-[#16171b] border border-[#2a2c34]"
+                  >
+                    <p className="font-semibold text-white text-sm sm:text-[15px]">
+                      <span className="text-[#8ab4f8] mr-1.5">Câu {qIdx + 1}:</span>
+                      {q.question}
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {q.options.map((opt, oIdx) => {
                         const isPicked = chosen === oIdx;
-                        let style = "bg-slate-900 border-slate-700 text-slate-200 hover:border-indigo-500";
+                        let style =
+                          "bg-[#1e1f24] border-[#2f323c] text-zinc-200 hover:border-[#4b6cb7]";
                         if (result) {
                           if (oIdx === q.correctIndex)
                             style = "bg-emerald-500/20 border-emerald-500 text-emerald-200";
                           else if (isPicked && oIdx !== q.correctIndex)
                             style = "bg-rose-500/20 border-rose-500 text-rose-200";
                         } else if (isPicked) {
-                          style = "bg-indigo-600/30 border-indigo-400 text-white";
+                          style = "bg-[#243451] border-[#4b6cb7] text-[#8ab4f8]";
                         }
 
                         return (
@@ -257,50 +664,81 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
                             type="button"
                             disabled={!!result}
                             onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oIdx }))}
-                            className={`text-left px-3.5 py-2.5 rounded-xl border text-sm transition-all cursor-pointer ${style}`}
+                            className={`text-left px-3.5 py-2.5 rounded-xl border text-sm transition-all cursor-pointer flex items-start gap-2.5 ${style}`}
                           >
-                            {opt}
+                            <span className="w-5 h-5 rounded-md bg-[#272931] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {OPTION_LETTERS[oIdx] || oIdx + 1}
+                            </span>
+                            <span>{opt}</span>
                           </button>
                         );
                       })}
                     </div>
                     {result && (
-                      <p className="text-xs text-amber-300/90 mt-2">💡 Giải thích: {q.explanationVi}</p>
+                      <div className="p-3 rounded-lg bg-[#1e1f24] border border-amber-500/30 text-xs text-amber-300 leading-relaxed">
+                        💡 <strong>Giải thích:</strong> {q.explanationVi}
+                      </div>
                     )}
                   </div>
                 );
               })}
+            </div>
 
-              {!result ? (
-                <button
-                  type="button"
-                  disabled={Object.keys(answers).length < selected.questions.length}
-                  onClick={handleSubmit}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50 text-white font-bold transition-all cursor-pointer"
-                >
-                  Nộp bài Đọc hiểu & Nhận XP
-                </button>
-              ) : (
-                <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Sparkles className="w-6 h-6 text-emerald-400" />
-                    <div>
-                      <p className="font-bold text-emerald-300">
-                        Đúng {result.correctCount}/{result.totalQuestions} câu ({result.scorePercent}%)
-                      </p>
-                      <p className="text-xs text-slate-300">Bạn vừa nhận +{result.xpAwarded} XP và giữ vững chuỗi Streak!</p>
-                    </div>
+            {!result ? (
+              <button
+                type="button"
+                disabled={Object.keys(answers).length < selected.questions.length}
+                onClick={handleSubmit}
+                className="w-full py-3 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] disabled:opacity-45 text-white font-bold text-sm transition-all cursor-pointer"
+              >
+                Nộp bài Đọc hiểu &amp; Nhận +{selected.xpReward} XP
+              </button>
+            ) : (
+              <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="w-6 h-6 text-emerald-400 shrink-0" />
+                  <div>
+                    <p className="font-bold text-emerald-300">
+                      Đúng {result.correctCount}/{result.totalQuestions} câu ({result.scorePercent}%)
+                    </p>
+                    <p className="text-xs text-zinc-300 mt-0.5">
+                      Bạn vừa nhận +{result.xpAwarded} XP (thời gian đọc {formatTimer(elapsedSec)}) và giữ vững chuỗi Streak!
+                    </p>
                   </div>
                 </div>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="p-8 text-center text-slate-400 rounded-2xl border border-slate-800">
-            Chưa có bài đọc cho ngôn ngữ này.
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswers({});
+                      setResult(null);
+                      setStartTime(Date.now());
+                      setElapsedSec(0);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#272a34] hover:bg-[#323644] text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Đọc lại
+                  </button>
+                  {hasNextLevel && (
+                    <button
+                      type="button"
+                      onClick={goToNextLevel}
+                      className="px-4 py-2 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      Cấp độ tiếp theo <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="p-8 text-center text-zinc-400 rounded-2xl bg-[#1e1f24] border border-[#2c2e36]">
+          Chưa có bài đọc cho cấp bậc này.
+        </div>
+      )}
     </div>
   );
 }
