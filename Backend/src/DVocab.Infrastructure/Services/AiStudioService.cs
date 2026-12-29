@@ -37,65 +37,432 @@ public class AiStudioService : IAiStudioService
         _config = config;
     }
 
+    private static bool IsValidKey(string? key) =>
+        !string.IsNullOrWhiteSpace(key) &&
+        !key.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase) &&
+        key.Trim().Length >= 12;
+
+    private (string? provider, string? key) ResolveAiCredentials(string? customProvider, string? customKey)
+    {
+        if (IsValidKey(customKey))
+        {
+            var p = string.IsNullOrWhiteSpace(customProvider) ? "gemini" : customProvider.Trim().ToLowerInvariant();
+            return (p, customKey!.Trim());
+        }
+
+        var gemini = _config["AI:GeminiApiKey"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        if (IsValidKey(gemini)) return ("gemini", gemini!.Trim());
+
+        var groq = _config["AI:GroqApiKey"] ?? Environment.GetEnvironmentVariable("GROQ_API_KEY");
+        if (IsValidKey(groq)) return ("groq", groq!.Trim());
+
+        var openai = _config["OpenAI:ApiKey"] ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+        if (IsValidKey(openai)) return ("openai", openai!.Trim());
+
+        return (null, null);
+    }
+
+    public Task<AiProviderStatusDto> GetAiStatusAsync()
+    {
+        var hasGemini = IsValidKey(_config["AI:GeminiApiKey"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY"));
+        var hasGroq = IsValidKey(_config["AI:GroqApiKey"] ?? Environment.GetEnvironmentVariable("GROQ_API_KEY"));
+        var hasOpenAi = IsValidKey(_config["OpenAI:ApiKey"] ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY"));
+        var active = hasGemini ? "Gemini AI" : hasGroq ? "Groq Llama 3" : hasOpenAi ? "OpenAI GPT-4o-mini" : "DVocab Smart Tutor (21k DB)";
+        return Task.FromResult(new AiProviderStatusDto(hasGemini, hasGroq, hasOpenAi, active));
+    }
+
+    private async Task<(string? jsonText, string providerName)> TryCallRealLlmJsonAsync(
+        string provider,
+        string apiKey,
+        string systemPrompt,
+        List<AiChatTurnDto> history,
+        string latestUserMessage)
+    {
+        var client = _httpFactory.CreateClient("OpenAI");
+        client.DefaultRequestHeaders.Clear();
+
+        if (provider == "gemini")
+        {
+            var model = _config["AI:GeminiModel"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-2.0-flash";
+            var contents = new List<object>();
+            foreach (var h in history.TakeLast(10))
+            {
+                contents.Add(new
+                {
+                    role = string.Equals(h.Role, "user", StringComparison.OrdinalIgnoreCase) ? "user" : "model",
+                    parts = new[] { new { text = h.Content } }
+                });
+            }
+            contents.Add(new { role = "user", parts = new[] { new { text = latestUserMessage } } });
+
+            var payload = new
+            {
+                system_instruction = new { parts = new[] { new { text = systemPrompt } } },
+                contents,
+                generationConfig = new
+                {
+                    responseMimeType = "application/json",
+                    temperature = 0.7
+                }
+            };
+
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+            var res = await client.PostAsync(url, new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"));
+            if (!res.IsSuccessStatusCode) return (null, "Gemini");
+
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+            var text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
+            return (text, $"Gemini ({model})");
+        }
+
+        // OpenAI or Groq (OpenAI-compatible Chat Completions API)
+        var isGroq = provider == "groq";
+        var endpoint = isGroq
+            ? "https://api.groq.com/openai/v1/chat/completions"
+            : (_config["OpenAI:BaseUrl"] ?? "https://api.openai.com/v1/chat/completions");
+        var chatModel = isGroq
+            ? (_config["AI:GroqModel"] ?? "llama-3.3-70b-versatile")
+            : (_config["OpenAI:Model"] ?? "gpt-4o-mini");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        var msgs = new List<object> { new { role = "system", content = systemPrompt } };
+        foreach (var h in history.TakeLast(10))
+        {
+            msgs.Add(new
+            {
+                role = string.Equals(h.Role, "user", StringComparison.OrdinalIgnoreCase) ? "user" : "assistant",
+                content = h.Content
+            });
+        }
+        msgs.Add(new { role = "user", content = latestUserMessage });
+
+        var reqBody = new
+        {
+            model = chatModel,
+            response_format = new { type = "json_object" },
+            temperature = 0.7,
+            messages = msgs
+        };
+
+        var httpRes = await client.PostAsync(endpoint, new StringContent(JsonSerializer.Serialize(reqBody), Encoding.UTF8, "application/json"));
+        if (!httpRes.IsSuccessStatusCode) return (null, isGroq ? "Groq" : "OpenAI");
+
+        using var parsed = JsonDocument.Parse(await httpRes.Content.ReadAsStringAsync());
+        var outText = parsed.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+        return (outText, isGroq ? $"Groq ({chatModel})" : $"OpenAI ({chatModel})");
+    }
+
+    public async Task<AiChatResponse> ChatWithTutorAsync(Guid userId, AiChatRequest request)
+    {
+        var lang = (request.LanguageCode ?? "en").Trim().ToLowerInvariant();
+        var msg = (request.Message ?? "").Trim();
+        var history = request.History ?? new List<AiChatTurnDto>();
+        var (provider, apiKey) = ResolveAiCredentials(request.CustomProvider, request.CustomApiKey);
+
+        var langFullName = lang switch
+        {
+            "zh" => "Mandarin Chinese (Simplified Hanzi + Pinyin)",
+            "ko" => "Korean (Hangul + Romanization)",
+            "de" => "German (Deutsch + IPA)",
+            _ => "English (natural US/UK + IPA)"
+        };
+
+        if (provider != null && apiKey != null && msg.Length > 0)
+        {
+            try
+            {
+                var modeInstruction = request.Mode == "roleplay"
+                    ? $"Stay strictly in character for the roleplay scenario '{request.ScenarioTitle ?? "Everyday Conversation"}' (level {request.LevelTag ?? "B1"})."
+                    : "Act as DVocab AI Language Tutor & friendly conversation partner. If the learner writes in Vietnamese asking about vocabulary, grammar, translation, or exam tips, answer clearly and helpfully while providing natural examples in the target language. If they chat in the target language, reply naturally and keep the conversation going!";
+
+                var systemPrompt =
+                    $"You are an expert, encouraging {langFullName} tutor for Vietnamese learners on DVocab. {modeInstruction} " +
+                    "Return ONLY a valid JSON object with exact keys: " +
+                    "replyTarget (string: natural response or example in the target language), " +
+                    "replyPhonetic (string: Pinyin/Romanization/IPA for replyTarget, empty string if long English paragraph), " +
+                    "replyVi (string: clear Vietnamese translation or detailed tutor explanation in Vietnamese), " +
+                    "correctionVi (string: gentle correction or natural phrasing upgrade in Vietnamese if user wrote in target language, otherwise a quick learning tip), " +
+                    "suggestedReplies (array of 3 short natural next replies in target language), " +
+                    "fluencyScore (integer 60-100).";
+
+                var (rawJson, providerLabel) = await TryCallRealLlmJsonAsync(provider, apiKey, systemPrompt, history, msg);
+                if (!string.IsNullOrWhiteSpace(rawJson))
+                {
+                    var cleaned = rawJson.Trim();
+                    if (cleaned.StartsWith("```"))
+                    {
+                        var firstBrace = cleaned.IndexOf('{');
+                        var lastBrace = cleaned.LastIndexOf('}');
+                        if (firstBrace >= 0 && lastBrace > firstBrace)
+                            cleaned = cleaned[firstBrace..(lastBrace + 1)];
+                    }
+
+                    using var doc = JsonDocument.Parse(cleaned);
+                    var r = doc.RootElement;
+                    var replyTarget = r.TryGetProperty("replyTarget", out var rt) ? rt.GetString() ?? "" : "";
+                    var replyPhonetic = r.TryGetProperty("replyPhonetic", out var rp) ? rp.GetString() ?? "" : "";
+                    var replyVi = r.TryGetProperty("replyVi", out var rv) ? rv.GetString() ?? "" : "";
+                    var corr = r.TryGetProperty("correctionVi", out var cv) ? cv.GetString() ?? "" : "";
+                    var score = r.TryGetProperty("fluencyScore", out var sc) && sc.ValueKind == JsonValueKind.Number
+                        ? Math.Clamp(sc.GetInt32(), 55, 100) : 88;
+                    var hints = r.TryGetProperty("suggestedReplies", out var arr) && arr.ValueKind == JsonValueKind.Array
+                        ? arr.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).ToList()
+                        : new List<string>();
+
+                    var streakLive = await _streak.AwardXpAndUpdateStreakAsync(userId, 12, 1, 2, "AiChat");
+                    return new AiChatResponse(replyTarget, replyPhonetic, replyVi, corr, hints, score, 12, providerLabel, true, streakLive);
+                }
+            }
+            catch
+            {
+                // Fall through cleanly to built-in 21k-dictionary smart tutor
+            }
+        }
+
+        // Built-in Smart Tutor powered by DVocab's 21,321-word DB + topic intelligence
+        var local = await BuildSmartLocalTutorReplyAsync(lang, request.Mode, request.ScenarioTitle, msg, history.Count);
+        var streakLocal = await _streak.AwardXpAndUpdateStreakAsync(userId, 10, 1, 1, "AiChat");
+        return local with { Streak = streakLocal };
+    }
+
+    private async Task<AiChatResponse> BuildSmartLocalTutorReplyAsync(
+        string lang,
+        string mode,
+        string? scenarioTitle,
+        string msg,
+        int turnCount)
+    {
+        var lower = msg.ToLowerInvariant();
+
+        // 1. Live Dictionary Lookup against DVocab's 21,321-word database!
+        var lookupMatch = Regex.Match(msg, @"(?:tra từ|tra tu|nghĩa của|meaning of|what does|từ|dịch|tra|word)\s+[""'“”]?([^\s""'“”?!,.:;]{1,32})", RegexOptions.IgnoreCase);
+        var candidateWord = lookupMatch.Success
+            ? lookupMatch.Groups[1].Value.Trim()
+            : (!msg.Contains(' ') && msg.Length is >= 1 and <= 24 ? msg.Trim() : null);
+
+        if (!string.IsNullOrWhiteSpace(candidateWord))
+        {
+            var cw = candidateWord.Trim();
+            var langDeckIds = await _db.VocabularyDecks
+                .AsNoTracking()
+                .Where(d => d.LanguageCode == lang)
+                .Select(d => d.Id)
+                .ToListAsync();
+
+            var found = await _db.VocabularyItems
+                .AsNoTracking()
+                .Where(v => v.Word == cw)
+                .Select(v => new
+                {
+                    v.Word, v.Phonetic, v.MeaningVi, v.LevelTag, v.PartOfSpeech, v.HanVietOrRoot, v.ExamplesJson
+                })
+                .FirstOrDefaultAsync();
+
+            if (found == null && langDeckIds.Count > 0)
+            {
+                found = await _db.VocabularyItems
+                    .AsNoTracking()
+                    .Where(v => langDeckIds.Contains(v.DeckId) && v.Word.StartsWith(cw))
+                    .Select(v => new
+                    {
+                        v.Word, v.Phonetic, v.MeaningVi, v.LevelTag, v.PartOfSpeech, v.HanVietOrRoot, v.ExamplesJson
+                    })
+                    .FirstOrDefaultAsync();
+            }
+
+            if (found != null)
+            {
+                string? exampleSent = null;
+                string? exampleVi = null;
+                if (!string.IsNullOrWhiteSpace(found.ExamplesJson) && found.ExamplesJson != "[]")
+                {
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(found.ExamplesJson);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+                        {
+                            var e0 = doc.RootElement[0];
+                            if (e0.TryGetProperty("sentence", out var s)) exampleSent = s.GetString();
+                            if (e0.TryGetProperty("translationVi", out var tv)) exampleVi = tv.GetString();
+                        }
+                    }
+                    catch { }
+                }
+
+                var hv = string.IsNullOrWhiteSpace(found.HanVietOrRoot) ? "" : $" · Hán-Việt/Gốc: {found.HanVietOrRoot}";
+                var replyTarget = exampleSent ?? found.Word;
+                var replyVi = $"📖 Tra cứu từ điển DVocab: **{found.Word}** ({found.LevelTag} · {found.PartOfSpeech}{hv}) = **{found.MeaningVi}**." +
+                              (exampleVi != null ? $"\nVí dụ: {exampleVi}" : "");
+                var tip = "Bạn có thể thử đặt 1 câu mới với từ này để mình nhận xét hoặc bấm nút Nghe để luyện phát âm nhé!";
+                var hints = lang switch
+                {
+                    "zh" => new List<string> { $"请用“{found.Word}”造一个句子。", "这个词的近义词是什么？", "我们继续自由对话吧！" },
+                    "ko" => new List<string> { $"'{found.Word}'로 예문을 하나 더 만들어 주세요.", "비슷한 뜻의 단어도 알려주세요.", "자유롭게 대화 연습해요!" },
+                    "de" => new List<string> { $"Gib mir noch ein Beispiel mit '{found.Word}'.", "Welchen Artikel hat dieses Wort?", "Lass uns weiter auf Deutsch sprechen!" },
+                    _ => new List<string> { $"Give me another example with '{found.Word}'.", "Let's practice a short dialogue using this word!", "How can I use this naturally in IELTS?" }
+                };
+                return new AiChatResponse(replyTarget, found.Phonetic, replyVi, tip, hints, 90, 10, "DVocab Smart Tutor (21k DB)", false, null);
+            }
+        }
+
+        // 2. Roleplay scenario fallback when in roleplay mode
+        if (mode == "roleplay")
+        {
+            var (reply, phonetic, vi, natural, fb, hints) = BuildScenarioReply(lang, scenarioTitle ?? "conversation", msg, turnCount);
+            return new AiChatResponse(reply, phonetic, vi, $"{fb} {natural}", hints, 84, 10, "DVocab Scenario Coach", false, null);
+        }
+
+        // 3. Topic-aware Free Tutor Conversation across EN / ZH / KO / DE
+        bool isGreeting = Regex.IsMatch(lower, @"\b(hi|hello|hey|chào|xin chào|hallo|guten|你好|안녕)\b");
+        bool isExamAsk = Regex.IsMatch(lower, @"(ielts|hsk|topik|goethe|thi|đề|band|ngữ pháp|grammar|lộ trình)");
+        bool isHobbyOrWork = Regex.IsMatch(lower, @"(hobby|work|job|study|food|travel|music|movie|học|làm việc|du lịch|sở thích|工作|学习|喜欢|공부|취미|arbeit|lernen)");
+
+        if (isExamAsk)
+        {
+            return lang switch
+            {
+                "zh" => new AiChatResponse(
+                    "准备HSK考试最重要的是每天背20个高频词，并坚持练真题！你目前想考HSK几级呢？",
+                    "Zhǔnbèi HSK kǎoshì zuì zhòngyào de shì měitiān bèi èrshí gè gāopíncí, bìng jiānchí liàn zhēntí! Nǐ mùqián xiǎng kǎo HSK jǐ jí ne?",
+                    "Bí quyết ôn thi HSK hiệu quả nhất là thuộc 20 từ tần suất cao mỗi ngày, luyện viết bút thuận và làm đề chuẩn trong Phòng thi. Hiện bạn đang hướng tới HSK mấy?",
+                    "Mẹo: Gắn Gemini API Key (miễn phí tại aistudio.google.com) trong nút 'Kết nối AI thật' góc trên để AI giải đề & trò chuyện không giới hạn mọi chủ đề!",
+                    new List<string> { "我想准备HSK 4级，怎么提高阅读？", "请帮我检查这个句子的语法。", "我们用中文聊聊日常生活吧！" },
+                    86, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                "ko" => new AiChatResponse(
+                    "TOPIK 고득점을 받으려면 매일 어휘 복습과 기출문제 풀이가 필수예요! 목표 등급이 몇 급인가요?",
+                    "TOPIK godeukjeomeul badeuryeomyeon maeil eohwi bokseupgwa gichulmunje puriga pilsuyeyo! Mokpyo deunggeubi myeot geubingayo?",
+                    "Để đạt điểm cao TOPIK, cần ôn từ vựng Hán-Hàn hằng ngày kết hợp làm đề chuẩn và luyện viết văn phong -다. Mục tiêu của bạn là TOPIK mấy?",
+                    "Mẹo: Kết nối Gemini API Key miễn phí để AI sửa chi tiết từng câu viết TOPIK 53–54 và hội thoại tự do theo mọi chủ đề!",
+                    new List<string> { "TOPIK 3급을 준비하고 있어요.", "오늘 배운 문법으로 문장을 만들어 볼게요.", "한국 일상 회화를 연습하고 싶어요!" },
+                    86, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                "de" => new AiChatResponse(
+                    "Für die Goethe-Prüfung solltest du jeden Tag Artikel (der/die/das), Nebensätze und Hörverstehen üben. Welches Niveau planst du?",
+                    "/fyːɐ̯ diː ˈɡøːtə-ˈpʁyːfʊŋ ˈzɔltəst duː ˈjeːdn̩ taːk aʁˈtiːkl̩ ˈyːbn̩. ˈvɛlçəs niˈvoː plaːnst duː?/",
+                    "Để thi tốt chứng chỉ Goethe, hãy luyện giống danh từ der/die/das, mệnh đề phụ (weil/dass) và nghe hiểu mỗi ngày. Bạn đang ôn cấp độ nào?",
+                    "Mẹo: Gắn Gemini API Key miễn phí ở nút 'Kết nối AI thật' để trò chuyện tiếng Đức tự do và sửa lỗi chia cách (Nominativ/Akkusativ/Dativ) theo ngữ cảnh!",
+                    new List<string> { "Ich bereite mich auf Goethe B1 vor.", "Kannst du meinen deutschen Satz korrigieren?", "Lass uns über Alltag in Deutschland sprechen!" },
+                    86, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                _ => new AiChatResponse(
+                    "To boost your IELTS / CEFR band quickly, combine daily SRS flashcards with timed mock tests and 5 minutes of speaking practice. What target band are you aiming for?",
+                    "/tuː buːst jɔːr ˈaɪ.elts bænd ˈkwɪkli, kəmˈbaɪn ˈdeɪli flæʃkɑːrdz wɪð ˈspiːkɪŋ ˈpræktɪs./",
+                    "Để tăng band IELTS / CEFR nhanh, hãy kết hợp ôn SRS mỗi ngày, làm đề thi thử và luyện nói 5 phút. Bạn đang đặt mục tiêu band mấy?",
+                    "Mẹo: Bạn có thể gắn Gemini API Key (miễn phí) tại nút 'Kết nối AI thật' góc trên để mở khóa trò chuyện AI không giới hạn giống ChatGPT/Gemini!",
+                    new List<string> { "I'm aiming for IELTS 7.0 in 3 months.", "Can you correct my sentence for me?", "Let's practice IELTS Speaking Part 2!" },
+                    88, 10, "DVocab Smart Tutor (21k DB)", false, null)
+            };
+        }
+
+        if (isGreeting || isHobbyOrWork || turnCount == 0)
+        {
+            return lang switch
+            {
+                "zh" => new AiChatResponse(
+                    isHobbyOrWork ? "听起来很有意思！你平时周末喜欢做什么放松呢？" : "你好！很高兴和你用中文聊天。你今天过得怎么样？想聊什么话题？",
+                    isHobbyOrWork ? "Tīng qǐlái hěn yǒuyìsi! Nǐ píngshí zhōumò xǐhuan zuò shénme fàngsōng ne?" : "Nǐ hǎo! Hěn gāoxìng hé nǐ yòng Zhōngwén liáotiān. Nǐ jīntiān guò de zěnmeyàng?",
+                    isHobbyOrWork ? "Nghe thú vị quá! Cuối tuần bạn thường thích làm gì để thư giãn?" : "Xin chào! Rất vui được trò chuyện tiếng Trung cùng bạn. Hôm nay bạn thế nào và muốn nói về chủ đề gì?",
+                    "Thử trả lời bằng một câu tiếng Trung ngắn (hoặc gõ 'tra từ [chữ Hán]' để tra nhanh kho 5.000+ từ HSK)!",
+                    new List<string> { "我今天很好，正在练习汉语口语！", "我周末喜欢看电影和喝咖啡。", "tra từ 坚持" },
+                    85, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                "ko" => new AiChatResponse(
+                    isHobbyOrWork ? "정말 멋지네요! 주말에는 보통 어떤 취미 활동을 즐기세요?" : "안녕하세요! 만나서 반가워요. 오늘 하루는 어땠어요? 어떤 주제로 이야기해 볼까요?",
+                    isHobbyOrWork ? "Jeongmal meotjineyo! Jumareneun botong eotteon chwimi hwaldong-eul jeulgiseyo?" : "Annyeonghaseyo! Mannaseo bangawoyo. Oneul haruneun eottaesseoyo?",
+                    isHobbyOrWork ? "Thật tuyệt vời! Cuối tuần bạn thường thích hoạt động sở thích nào?" : "Xin chào! Rất vui được gặp bạn. Hôm nay của bạn thế nào? Mình nói về chủ đề gì nhé?",
+                    "Hãy thử trả lời bằng tiếng Hàn kèm đuôi lịch sự -아/어요 (hoặc gõ 'tra từ [từ Hàn]' để tra từ điển TOPIK)!",
+                    new List<string> { "오늘 기분이 좋아요! 한국어 연습 중이에요.", "주말에 음악 듣고 카페 가는 걸 좋아해요.", "tra từ 노력" },
+                    85, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                "de" => new AiChatResponse(
+                    isHobbyOrWork ? "Das klingt spannend! Was machst du am Wochenende am liebsten?" : "Hallo! Schön, mit dir auf Deutsch zu sprechen. Wie geht es dir heute und worüber möchtest du reden?",
+                    isHobbyOrWork ? "/das klɪŋt ˈʃpanənt! vas maxst duː am ˈvɔxn̩ˌɛndə am ˈliːpstn̩?/" : "/ˈhalo! ʃøːn, mɪt diːɐ̯ aʊ̯f dɔɪ̯tʃ tsuː ˈʃpʁɛçn̩. viː ɡeːt ɛs diːɐ̯ ˈhɔɪ̯tə?/",
+                    isHobbyOrWork ? "Nghe hấp dẫn quá! Cuối tuần bạn thích làm gì nhất?" : "Xin chào! Rất vui được trò chuyện tiếng Đức cùng bạn. Hôm nay bạn khỏe không và muốn nói về chủ đề gì?",
+                    "Mẹo: Nhớ giữ động từ chia ở vị trí số 2 (V2) và viết hoa danh từ trong câu trả lời tiếng Đức nhé!",
+                    new List<string> { "Mir geht es gut! Ich lerne jeden Tag Deutsch.", "Am Wochenende lese ich gern und treffe Freunde.", "tra từ Erfahrung" },
+                    85, 10, "DVocab Smart Tutor (21k DB)", false, null),
+                _ => new AiChatResponse(
+                    isHobbyOrWork ? "That sounds really interesting! What do you enjoy most about it in your free time?" : "Hey there! Great to chat with you today. How is your day going, and what topic would you like to practice?",
+                    isHobbyOrWork ? "/ðæt saʊndz ˈrɪəli ˈɪntrəstɪŋ! wɒt duː juː ɪnˈdʒɔɪ moʊst əˈbaʊt ɪt?/" : "/heɪ ðeər! ɡreɪt tuː tʃæt wɪð juː təˈdeɪ. haʊ ɪz jɔːr deɪ ˈɡoʊɪŋ?/",
+                    isHobbyOrWork ? "Nghe thật sự thú vị! Bạn thích điều gì nhất về điều đó trong thời gian rảnh?" : "Chào bạn! Rất vui được trò chuyện hôm nay. Ngày của bạn thế nào và bạn muốn luyện chủ đề gì?",
+                    "Mẹo: Bạn có thể chat tự do, gõ 'tra từ [từ tiếng Anh]' để tra từ điển, hoặc bấm 'Kết nối AI thật' (Gemini miễn phí) để trò chuyện tự do thông minh 100%!",
+                    new List<string> { "My day is going great! I'm practicing English speaking.", "I love traveling and learning about different cultures.", "tra từ resilient" },
+                    86, 10, "DVocab Smart Tutor (21k DB)", false, null)
+            };
+        }
+
+        // General conversational follow-up
+        return lang switch
+        {
+            "zh" => new AiChatResponse(
+                "我明白了！你说得很清楚。你能再举一个生活中的具体例子吗？",
+                "Wǒ míngbai le! Nǐ shuō de hěn qīngchu. Nǐ néng zài jǔ yīgè shēnghuó zhōng de jùtǐ lìzi ma?",
+                "Mình hiểu rồi! Bạn diễn đạt khá rõ ràng. Bạn có thể kể thêm một ví dụ cụ thể trong đời sống không?",
+                "Gợi ý: Để AI hiểu sâu và đối đáp mọi câu hỏi phức tạp như ChatGPT/Gemini, bấm nút 'Kết nối AI thật' ở góc trên để dán Gemini API Key miễn phí nhé!",
+                new List<string> { "好的，比如我每天晚上会复习二十分钟。", "你可以教我更地道的表达吗？", "我们换一个旅游的话题吧！" },
+                83, 10, "DVocab Smart Tutor (21k DB)", false, null),
+            "ko" => new AiChatResponse(
+                "그렇군요! 아주 잘 설명해 주셨어요. 조금 더 자세히 이야기해 주실 수 있나요?",
+                "Geureokunyo! Aju jal seolmyeonghae jusyeosseoyo. Jogeum deo jasehi iyagihae jusil su innayo?",
+                "Ra là vậy! Bạn giải thích rất tốt. Bạn có thể chia sẻ chi tiết thêm một chút không?",
+                "Gợi ý: Bấm nút 'Kết nối AI thật' ở góc trên để dán Gemini API Key miễn phí và trò chuyện tiếng Hàn tự do không giới hạn!",
+                new List<string> { "네, 예를 들어 매일 단어를 15개씩 외워요.", "더 자연스러운 한국어 표현을 알려주세요.", "한국 음식에 대해 이야기해 볼까요?" },
+                83, 10, "DVocab Smart Tutor (21k DB)", false, null),
+            "de" => new AiChatResponse(
+                "Verstanden! Das hast du gut ausgedrückt. Kannst du noch ein konkretes Beispiel nennen?",
+                "/fɛɐ̯ˈʃtandn̩! das hast duː ɡuːt ˈaʊ̯sɡəˌdʁʏkt. kanst duː nɔx aɪ̯n kɔŋˈkʁeːtəs ˈbaɪ̯ʃpiːl ˈnɛnən?/",
+                "Đã hiểu! Bạn diễn đạt tốt lắm. Bạn có thể nêu thêm một ví dụ cụ thể không?",
+                "Gợi ý: Bấm 'Kết nối AI thật' để dán Gemini API Key miễn phí và đối đáp tiếng Đức tự do 100%!",
+                new List<string> { "Zum Beispiel übe ich jeden Abend zwanzig Minuten.", "Wie sagt man das noch natürlicher auf Deutsch?", "Lass uns über Reisen in Europa sprechen!" },
+                83, 10, "DVocab Smart Tutor (21k DB)", false, null),
+            _ => new AiChatResponse(
+                "Got it! You expressed that clearly. Could you expand a little more or share a personal example?",
+                "/ɡɒt ɪt! juː ɪkˈsprest ðæt ˈklɪərli. kʊd juː ɪkˈspænd ə ˈlɪtl mɔːr?/",
+                "Mình hiểu ý bạn rồi! Bạn diễn đạt khá rõ. Bạn có thể mở rộng thêm một chút hoặc chia sẻ ví dụ thực tế không?",
+                "Gợi ý: Bấm nút 'Kết nối AI thật' ở góc trên để dán Gemini API Key miễn phí (từ aistudio.google.com) — AI sẽ trả lời sâu mọi câu hỏi và nhớ toàn bộ cuộc trò chuyện!",
+                new List<string> { "Sure! For example, I practice speaking for 15 minutes every evening.", "Could you suggest a more natural C1 way to say that?", "Let's switch to a job interview topic!" },
+                84, 10, "DVocab Smart Tutor (21k DB)", false, null)
+        };
+    }
+
     public async Task<RoleplayTurnResponse> ReplyRoleplayAsync(Guid userId, RoleplayTurnRequest request)
     {
         var lang = (request.LanguageCode ?? "en").Trim().ToLowerInvariant();
         var userMsg = (request.UserMessage ?? "").Trim();
-        var apiKey = _config["OpenAI:ApiKey"] ?? Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-        var model = _config["OpenAI:Model"] ?? "gpt-4o-mini";
+        var (provider, apiKey) = ResolveAiCredentials(null, null);
 
-        // Attempt live OpenAI coach if API key is configured
-        if (!string.IsNullOrWhiteSpace(apiKey) && userMsg.Length > 0)
+        // Attempt live LLM coach (Gemini / Groq / OpenAI) if configured
+        if (provider != null && apiKey != null && userMsg.Length > 0)
         {
             try
             {
-                var client = _httpFactory.CreateClient("OpenAI");
-                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-
                 var sysPrompt = $"You are a warm native {lang.ToUpperInvariant()} conversation partner & tutor in scenario '{request.ScenarioTitle}' (level {request.LevelTag}). " +
                     "Respond ONLY in JSON with keys: aiReplyTarget (in target language), aiReplyPhonetic (IPA/Pinyin/Romanization), aiReplyVi (Vietnamese translation), " +
                     "naturalSuggestion (more natural native phrasing of the user's message), feedbackVi (concise Vietnamese feedback on grammar/vocab), fluencyScore (0-100 integer), suggestedNextReplies (array of 3 short reply hints in target language).";
 
-                var body = new
+                var (content, providerLabel) = await TryCallRealLlmJsonAsync(provider, apiKey, sysPrompt, new List<AiChatTurnDto>(), userMsg);
+                if (!string.IsNullOrWhiteSpace(content))
                 {
-                    model,
-                    response_format = new { type = "json_object" },
-                    messages = new[]
-                    {
-                        new { role = "system", content = sysPrompt },
-                        new { role = "user", content = userMsg }
-                    }
-                };
-                var httpRes = await client.PostAsync(
-                    "https://api.openai.com/v1/chat/completions",
-                    new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
+                    using var parsed = JsonDocument.Parse(content);
+                    var r = parsed.RootElement;
+                    var score = r.TryGetProperty("fluencyScore", out var sc) ? Math.Clamp(sc.GetInt32(), 45, 100) : 82;
+                    var streak = await _streak.AwardXpAndUpdateStreakAsync(userId, 12, 1, 2, "AiRoleplay");
+                    var hints = r.TryGetProperty("suggestedNextReplies", out var arr) && arr.ValueKind == JsonValueKind.Array
+                        ? arr.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).ToList()
+                        : new List<string>();
 
-                if (httpRes.IsSuccessStatusCode)
-                {
-                    using var doc = JsonDocument.Parse(await httpRes.Content.ReadAsStringAsync());
-                    var content = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
-                    if (!string.IsNullOrWhiteSpace(content))
-                    {
-                        using var parsed = JsonDocument.Parse(content);
-                        var r = parsed.RootElement;
-                        var score = r.TryGetProperty("fluencyScore", out var sc) ? Math.Clamp(sc.GetInt32(), 45, 100) : 82;
-                        var streak = await _streak.AwardXpAndUpdateStreakAsync(userId, 12, 1, 2, "AiRoleplay");
-                        var hints = r.TryGetProperty("suggestedNextReplies", out var arr) && arr.ValueKind == JsonValueKind.Array
-                            ? arr.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => !string.IsNullOrWhiteSpace(x)).Take(3).ToList()
-                            : new List<string>();
-
-                        return new RoleplayTurnResponse(
-                            r.GetProperty("aiReplyTarget").GetString() ?? "",
-                            r.TryGetProperty("aiReplyPhonetic", out var ph) ? ph.GetString() ?? "" : "",
-                            r.GetProperty("aiReplyVi").GetString() ?? "",
-                            r.TryGetProperty("naturalSuggestion", out var ns) ? ns.GetString() ?? "" : "",
-                            r.TryGetProperty("feedbackVi", out var fb) ? fb.GetString() ?? "" : "",
-                            score,
-                            hints,
-                            12,
-                            "OpenAI Tutor",
-                            streak);
-                    }
+                    return new RoleplayTurnResponse(
+                        r.GetProperty("aiReplyTarget").GetString() ?? "",
+                        r.TryGetProperty("aiReplyPhonetic", out var ph) ? ph.GetString() ?? "" : "",
+                        r.GetProperty("aiReplyVi").GetString() ?? "",
+                        r.TryGetProperty("naturalSuggestion", out var ns) ? ns.GetString() ?? "" : "",
+                        r.TryGetProperty("feedbackVi", out var fb) ? fb.GetString() ?? "" : "",
+                        score,
+                        hints,
+                        12,
+                        providerLabel,
+                        streak);
                 }
             }
             catch

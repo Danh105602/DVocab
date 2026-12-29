@@ -60,6 +60,7 @@ import GrammarLibrary from "@/components/GrammarLibrary";
 import MistakeNotebook from "@/components/MistakeNotebook";
 import SmartImportModal from "@/components/SmartImportModal";
 import PwaManager from "@/components/PwaManager";
+import FloatingAiTutor from "@/components/FloatingAiTutor";
 import { loadMistakes } from "@/lib/mistakes";
 import { getEquippedFrameClass } from "@/lib/cosmetics";
 import {
@@ -340,7 +341,7 @@ export default function HomePage() {
   const skillNav: { id: NavSection; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: "listen_speak", label: "Nghe chép & Nói theo", icon: Headphones },
     { id: "pronunciation_writing", label: "Phát âm & chữ viết", icon: AudioLines },
-    { id: "roleplay", label: "AI Hội thoại Nhập vai", icon: Bot },
+    { id: "roleplay", label: "Trò chuyện với AI", icon: Bot },
     { id: "grammar", label: "Thư viện Ngữ pháp", icon: BookMarked },
     { id: "mistakes", label: "Sổ tay Lỗi sai", icon: AlertCircle, badge: mistakeCount },
   ];
@@ -356,7 +357,7 @@ export default function HomePage() {
     store: "Cửa hàng",
     listen_speak: "Nghe chép & Nói theo",
     pronunciation_writing: "Phát âm & chữ viết",
-    roleplay: "AI Hội thoại Nhập vai",
+    roleplay: "Trò chuyện với AI",
     grammar: "Thư viện Ngữ pháp",
     mistakes: "Sổ tay Lỗi sai",
   };
@@ -1359,6 +1360,15 @@ export default function HomePage() {
           onLoggedOut={() => {
             refreshProgress();
           }}
+        />
+      )}
+
+      {/* Floating AI Chat Bubble (accessible on every page except when already inside full AI Studio) */}
+      {section !== "roleplay" && (
+        <FloatingAiTutor
+          activeLanguage={folderLang || user?.activeLanguageCode || "en"}
+          onOpenFullStudio={() => navigateSection("roleplay")}
+          onStreakUpdated={refreshProgress}
         />
       )}
     </div>

@@ -502,6 +502,31 @@ export interface LiveBattleStartResponse {
   questions: LiveBattleQuestionDto[];
 }
 
+export interface AiChatTurnDto {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AiChatResponse {
+  replyTarget: string;
+  replyPhonetic: string;
+  replyVi: string;
+  correctionVi: string;
+  suggestedReplies: string[];
+  fluencyScore: number;
+  xpAwarded: number;
+  provider: string;
+  isRealLlm: boolean;
+  streak?: StreakSummaryDto | null;
+}
+
+export interface AiProviderStatusDto {
+  hasServerGemini: boolean;
+  hasServerGroq: boolean;
+  hasServerOpenAi: boolean;
+  activeServerProvider: string;
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }

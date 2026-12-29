@@ -1,4 +1,7 @@
 import type {
+  AiChatResponse,
+  AiChatTurnDto,
+  AiProviderStatusDto,
   AnalyticsOverviewDto,
   ClaimQuestResponse,
   CompleteSessionResponse,
@@ -392,6 +395,21 @@ export const api = {
     }),
 
   // AI Studio, Analytics, Quests & Smart Import
+  getAiStatus: () => request<AiProviderStatusDto>("/api/ai-studio/status"),
+  aiChat: (payload: {
+    languageCode: string;
+    mode: "free_tutor" | "roleplay" | "quick_help";
+    message: string;
+    history?: AiChatTurnDto[];
+    scenarioTitle?: string;
+    levelTag?: string;
+    customProvider?: string;
+    customApiKey?: string;
+  }) =>
+    request<AiChatResponse>("/api/ai-studio/chat", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   roleplayReply: (payload: {
     languageCode: string;
     scenarioId: string;

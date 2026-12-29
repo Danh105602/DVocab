@@ -80,6 +80,8 @@ public interface IStudyGroupService
 
 public interface IAiStudioService
 {
+    Task<AiProviderStatusDto> GetAiStatusAsync();
+    Task<AiChatResponse> ChatWithTutorAsync(Guid userId, AiChatRequest request);
     Task<RoleplayTurnResponse> ReplyRoleplayAsync(Guid userId, RoleplayTurnRequest request);
     Task<EssayRubricResponse> GradeEssayAsync(Guid userId, EssayRubricRequest request);
     Task<SmartVocabExtractResponse> ExtractVocabularyAsync(Guid userId, SmartVocabExtractRequest request);

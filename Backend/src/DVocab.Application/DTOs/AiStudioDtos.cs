@@ -129,3 +129,33 @@ public record LiveBattleFinishRequest(
     int ScorePoints,
     int CorrectCount,
     int TotalQuestions);
+
+public record AiChatTurnDto(string Role, string Content);
+
+public record AiChatRequest(
+    string LanguageCode,
+    string Mode, // "free_tutor" | "roleplay" | "quick_help"
+    string Message,
+    List<AiChatTurnDto>? History = null,
+    string? ScenarioTitle = null,
+    string? LevelTag = null,
+    string? CustomProvider = null,
+    string? CustomApiKey = null);
+
+public record AiChatResponse(
+    string ReplyTarget,
+    string ReplyPhonetic,
+    string ReplyVi,
+    string CorrectionVi,
+    List<string> SuggestedReplies,
+    int FluencyScore,
+    int XpAwarded,
+    string Provider,
+    bool IsRealLlm,
+    StreakSummaryDto? Streak);
+
+public record AiProviderStatusDto(
+    bool HasServerGemini,
+    bool HasServerGroq,
+    bool HasServerOpenAi,
+    string ActiveServerProvider);

@@ -16,6 +16,19 @@ public class AiStudioController : ApiControllerBase
         _auth = auth;
     }
 
+    [HttpGet("status")]
+    public async Task<ActionResult<AiProviderStatusDto>> GetStatus()
+    {
+        return Ok(await _studio.GetAiStatusAsync());
+    }
+
+    [HttpPost("chat")]
+    public async Task<ActionResult<AiChatResponse>> Chat([FromBody] AiChatRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        return Ok(await _studio.ChatWithTutorAsync(userId, request));
+    }
+
     [HttpPost("roleplay")]
     public async Task<ActionResult<RoleplayTurnResponse>> Roleplay([FromBody] RoleplayTurnRequest request)
     {
