@@ -49,6 +49,7 @@ import CreateDeckModal from "@/components/CreateDeckModal";
 import AuthModal from "@/components/AuthModal";
 import ThemeToggle from "@/components/ThemeToggle";
 import RoadmapHub from "@/components/RoadmapHub";
+import SkillPracticeHub from "@/components/SkillPracticeHub";
 import {
   LANG_META,
   type LanguageCode,
@@ -1228,86 +1229,22 @@ export default function HomePage() {
 
           {/* ==================== 9. NGHE CHÉP & NÓI THEO ==================== */}
           {section === "listen_speak" && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="text-2xl font-bold text-[#7aa2f7]">Nghe chép &amp; Nói theo</h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Chọn nhanh bất kỳ bộ từ vựng nào để luyện nghe chép chính tả (0.75x / 1x / 1.25x) hoặc chấm điểm phát âm.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {allDecks.map((d) => (
-                  <div
-                    key={d.id}
-                    className="p-4 rounded-xl bg-[#1e1f24] border border-[#2c2e36] flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <FlagIcon code={d.languageCode} />
-                      <div className="min-w-0">
-                        <div className="font-semibold text-white text-sm truncate">{d.title}</div>
-                        <div className="text-xs text-zinc-400">{d.levelTag} · {d.wordCount} thẻ</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openDeck(d.id, "listening")}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#243451] hover:bg-[#3b66f5] text-[#93b8fa] hover:text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Nghe chép
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openDeck(d.id, "speaking")}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#2a2c34] hover:bg-[#3b66f5] text-zinc-200 hover:text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Nói theo
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <SkillPracticeHub
+              variant="listen_speak"
+              allDecks={allDecks}
+              initialLanguage={user?.activeLanguageCode || "en"}
+              onOpenDeck={(deckId, mode) => openDeck(deckId, mode)}
+            />
           )}
 
           {/* ==================== 10. PHÁT ÂM & CHỮ VIẾT ==================== */}
           {section === "pronunciation_writing" && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="text-2xl font-bold text-[#7aa2f7]">Phát âm &amp; Chữ viết (Đặc biệt chữ Hán &amp; Hangul)</h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Luyện viết từng nét chữ Hán theo hoạt ảnh bút thuận chuẩn, tập viết tay lưới chữ điền và chấm câu bằng AI.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {allDecks
-                  .slice()
-                  .sort((a, b) => (a.languageCode === "zh" ? -1 : b.languageCode === "zh" ? 1 : 0))
-                  .map((d) => (
-                    <div
-                      key={d.id}
-                      className="p-4 rounded-xl bg-[#1e1f24] border border-[#2c2e36] flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <FlagIcon code={d.languageCode} />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-white text-sm truncate">{d.title}</div>
-                          <div className="text-xs text-zinc-400">
-                            {d.levelTag} · {d.languageCode === "zh" ? "Có hoạt ảnh viết từng nét chữ Hán" : `${d.wordCount} thẻ`}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => openDeck(d.id, "writing")}
-                        className="px-3 py-1.5 rounded-lg bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-semibold shrink-0 cursor-pointer"
-                      >
-                        Luyện viết
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            </div>
+            <SkillPracticeHub
+              variant="pronunciation_writing"
+              allDecks={allDecks}
+              initialLanguage={user?.activeLanguageCode || "zh"}
+              onOpenDeck={(deckId, mode) => openDeck(deckId, mode)}
+            />
           )}
         </main>
       </div>
