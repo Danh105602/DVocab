@@ -61,10 +61,12 @@ import MistakeNotebook from "@/components/MistakeNotebook";
 import SmartImportModal from "@/components/SmartImportModal";
 import PwaManager from "@/components/PwaManager";
 import FloatingAiTutor from "@/components/FloatingAiTutor";
+import DeckTopicList from "@/components/DeckTopicList";
 import { loadMistakes } from "@/lib/mistakes";
 import { getEquippedFrameClass } from "@/lib/cosmetics";
 import {
   LANG_META,
+  type DeckTopicsResponseDto,
   type LanguageCode,
   type LanguageDto,
   type SrsDashboardDto,
@@ -118,7 +120,9 @@ export default function HomePage() {
   const [allDecks, setAllDecks] = useState<VocabularyDeckSummaryDto[]>([]);
   const [srsDashboard, setSrsDashboard] = useState<SrsDashboardDto | null>(null);
 
-  // Active Deck / Study Arena
+  // Active Deck / Topics / Study Arena
+  const [activeDeckTopics, setActiveDeckTopics] = useState<DeckTopicsResponseDto | null>(null);
+  const [activeTopicId, setActiveTopicId] = useState<string | null>(null);
   const [selectedDeck, setSelectedDeck] = useState<VocabularyDeckDetailDto | null>(null);
   const [deckPage, setDeckPage] = useState(1);
   const [deckSearch, setDeckSearch] = useState("");
@@ -209,19 +213,54 @@ export default function HomePage() {
     loadAll();
     if (selectedDeck && selectedDeck.summary.id !== "srs-queue") {
       api
-        .getDeckDetail(selectedDeck.summary.id, deckPage, 25, deckSearch)
+        .getDeckDetail(selectedDeck.summary.id, deckPage, activeTopicId ? 50 : 25, deckSearch, activeTopicId)
         .then(setSelectedDeck)
         .catch(() => {});
+    }
+    if (activeDeckTopics) {
+      api.getDeckTopics(activeDeckTopics.deck.id).then(setActiveDeckTopics).catch(() => {});
     }
   }
 
   async function openDeck(deckId: string, startMode: ArenaMode | null = null, page = 1, q = "") {
     setLoadingDeckPage(true);
     try {
+      // When entering a level deck normally (no direct study mode forced), show clear numbered Topics first!
+      if (!startMode && !q && page === 1) {
+        const topicsRes = await api.getDeckTopics(deckId);
+        if (topicsRes.topics.length > 1) {
+          setActiveDeckTopics(topicsRes);
+          setActiveTopicId(null);
+          setSelectedDeck(null);
+          setFolderLang(topicsRes.deck.languageCode);
+          setArenaMode(null);
+          setSection("decks");
+          return;
+        }
+      }
+
       const detail = await api.getDeckDetail(deckId, page, 25, q);
+      setActiveDeckTopics(null);
+      setActiveTopicId(null);
       setSelectedDeck(detail);
       setDeckPage(detail.page || 1);
       setDeckSearch(q);
+      setFolderLang(detail.summary.languageCode);
+      setArenaMode(startMode);
+      setSection("decks");
+    } finally {
+      setLoadingDeckPage(false);
+    }
+  }
+
+  async function openDeckTopic(deckId: string, topicId: string | null, startMode: ArenaMode | null = null) {
+    setLoadingDeckPage(true);
+    try {
+      const detail = await api.getDeckDetail(deckId, 1, topicId ? 50 : 25, "", topicId);
+      setActiveTopicId(topicId);
+      setSelectedDeck(detail);
+      setDeckPage(detail.page || 1);
+      setDeckSearch("");
       setFolderLang(detail.summary.languageCode);
       setArenaMode(startMode);
       setSection("decks");
@@ -234,7 +273,13 @@ export default function HomePage() {
     if (!selectedDeck || selectedDeck.summary.id === "srs-queue") return;
     setLoadingDeckPage(true);
     try {
-      const detail = await api.getDeckDetail(selectedDeck.summary.id, nextPage, 25, q);
+      const detail = await api.getDeckDetail(
+        selectedDeck.summary.id,
+        nextPage,
+        activeTopicId ? 50 : 25,
+        q,
+        activeTopicId
+      );
       setSelectedDeck(detail);
       setDeckPage(detail.page);
     } finally {
@@ -258,6 +303,8 @@ export default function HomePage() {
     setArenaMode(null);
     if (next === "decks") {
       setSelectedDeck(null);
+      setActiveDeckTopics(null);
+      setActiveTopicId(null);
     }
     setMobileMenuOpen(false);
   }
@@ -534,6 +581,8 @@ export default function HomePage() {
                 setSection("decks");
                 setFolderLang(null);
                 setSelectedDeck(null);
+                setActiveDeckTopics(null);
+                setActiveTopicId(null);
                 setArenaMode(null);
                 setActiveLevel("all");
               }}
@@ -557,6 +606,8 @@ export default function HomePage() {
                   type="button"
                   onClick={() => {
                     setSelectedDeck(null);
+                    setActiveDeckTopics(null);
+                    setActiveTopicId(null);
                     setArenaMode(null);
                   }}
                   className="hover:text-white cursor-pointer flex items-center gap-1.5"
@@ -567,12 +618,41 @@ export default function HomePage() {
               </>
             )}
 
-            {section === "decks" && selectedDeck && (
+            {section === "decks" && activeDeckTopics && !selectedDeck && (
               <>
                 <ChevronRight className="w-4 h-4 text-zinc-600" />
                 <span className="text-[#8ab4f8] font-semibold truncate max-w-[240px]">
-                  {selectedDeck.summary.levelTag} · {selectedDeck.summary.title}
+                  Từ vựng {activeDeckTopics.deck.levelTag} ({activeDeckTopics.topics.length} chủ đề)
                 </span>
+              </>
+            )}
+
+            {section === "decks" && selectedDeck && (
+              <>
+                <ChevronRight className="w-4 h-4 text-zinc-600" />
+                {activeDeckTopics ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDeck(null);
+                        setActiveTopicId(null);
+                        setArenaMode(null);
+                      }}
+                      className="hover:text-white cursor-pointer truncate max-w-[160px]"
+                    >
+                      Từ vựng {activeDeckTopics.deck.levelTag}
+                    </button>
+                    <ChevronRight className="w-4 h-4 text-zinc-600" />
+                    <span className="text-[#8ab4f8] font-semibold truncate max-w-[240px]">
+                      {selectedDeck.activeTopicTitle || "Tất cả từ vựng"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[#8ab4f8] font-semibold truncate max-w-[240px]">
+                    {selectedDeck.summary.levelTag} · {selectedDeck.summary.title}
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -733,8 +813,33 @@ export default function HomePage() {
                   onStreakUpdated={refreshProgress}
                 />
               ) : selectedDeck ? (
-                /* LEVEL 3: CRYSTAL-CLEAR VOCABULARY DECK VIEW */
+                /* LEVEL 3: CRYSTAL-CLEAR VOCABULARY DECK VIEW (SCOPED BY TOPIC OR FULL DECK) */
                 <div className="space-y-5">
+                  {activeDeckTopics && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDeck(null);
+                          setActiveTopicId(null);
+                          setArenaMode(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8ab4f8] hover:underline cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" /> Quay lại danh sách chủ đề Từ vựng {activeDeckTopics.deck.levelTag}
+                      </button>
+                      {selectedDeck.activeTopicTitle && (
+                        <button
+                          type="button"
+                          onClick={() => openDeckTopic(selectedDeck.summary.id, null, null)}
+                          className="text-xs text-zinc-400 hover:text-white cursor-pointer"
+                        >
+                          Xem tất cả {selectedDeck.summary.wordCount.toLocaleString("vi-VN")} từ của {selectedDeck.summary.levelTag}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="rounded-xl bg-[#1e1f24] border border-[#2c2e36] p-5 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex items-start gap-3.5">
@@ -747,12 +852,19 @@ export default function HomePage() {
                             <span className="px-2 py-0.5 rounded bg-[#243451] text-[#8ab4f8] border border-[#3d5b8c] text-xs font-bold">
                               {selectedDeck.summary.levelTag}
                             </span>
+                            {selectedDeck.activeTopicTitle && (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold">
+                                Chủ đề · {selectedDeck.totalItems} thẻ
+                              </span>
+                            )}
                             <h1 className="text-xl font-bold text-white">
-                              {selectedDeck.summary.title}
+                              {selectedDeck.activeTopicTitle || selectedDeck.summary.title}
                             </h1>
                           </div>
                           <p className="text-sm text-zinc-400 mt-1">
-                            {selectedDeck.summary.description}
+                            {selectedDeck.activeTopicTitle
+                              ? `${selectedDeck.summary.title} — Luyện tập tập trung đúng ${selectedDeck.totalItems} từ vựng thuộc chủ đề này.`
+                              : selectedDeck.summary.description}
                           </p>
                         </div>
                       </div>
@@ -918,6 +1030,20 @@ export default function HomePage() {
                     </div>
                   )}
                 </div>
+              ) : activeDeckTopics ? (
+                /* LEVEL 2.5: CLEAR NUMBERED VOCABULARY TOPICS LIST (MATCHING REFERENCE SCREENSHOT!) */
+                <DeckTopicList
+                  data={activeDeckTopics}
+                  loading={loadingDeckPage}
+                  onBack={() => {
+                    setActiveDeckTopics(null);
+                    setActiveTopicId(null);
+                  }}
+                  onSelectTopic={(topic, mode) =>
+                    openDeckTopic(activeDeckTopics.deck.id, topic.topicId, mode ?? null)
+                  }
+                  onViewAllWords={() => openDeckTopic(activeDeckTopics.deck.id, null, null)}
+                />
               ) : folderLang ? (
                 /* LEVEL 2: INSIDE A LANGUAGE FOLDER (ALL 6 PROFICIENCY TIERS!) */
                 <div className="space-y-6">

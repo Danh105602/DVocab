@@ -31,15 +31,24 @@ public class VocabularyController : ApiControllerBase
         return Ok(await _vocab.GetDecksAsync(userId, language, level, category, search));
     }
 
+    [HttpGet("decks/{deckId:guid}/topics")]
+    public async Task<ActionResult<DeckTopicsResponseDto>> GetDeckTopics(Guid deckId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var topics = await _vocab.GetDeckTopicsAsync(userId, deckId);
+        return topics is null ? NotFound() : Ok(topics);
+    }
+
     [HttpGet("decks/{deckId:guid}")]
     public async Task<ActionResult<VocabularyDeckDetailDto>> GetDeckDetail(
         Guid deckId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null,
+        [FromQuery] string? topicId = null)
     {
         var userId = await ResolveUserIdAsync(_auth);
-        var detail = await _vocab.GetDeckDetailAsync(userId, deckId, page, pageSize, search);
+        var detail = await _vocab.GetDeckDetailAsync(userId, deckId, page, pageSize, search, topicId);
         return detail is null ? NotFound() : Ok(detail);
     }
 

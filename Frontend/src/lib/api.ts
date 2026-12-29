@@ -5,6 +5,7 @@ import type {
   AnalyticsOverviewDto,
   ClaimQuestResponse,
   CompleteSessionResponse,
+  DeckTopicsResponseDto,
   EssayRubricResponse,
   ExamAttemptSummaryDto,
   ExamDetailDto,
@@ -192,12 +193,21 @@ export const api = {
       `/api/vocabulary/decks${qs ? `?${qs}` : ""}`
     );
   },
-  getDeckDetail: (deckId: string, page = 1, pageSize = 25, search?: string) => {
+  getDeckTopics: (deckId: string) =>
+    request<DeckTopicsResponseDto>(`/api/vocabulary/decks/${deckId}/topics`),
+  getDeckDetail: (
+    deckId: string,
+    page = 1,
+    pageSize = 25,
+    search?: string,
+    topicId?: string | null
+  ) => {
     const sp = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
     });
     if (search?.trim()) sp.set("search", search.trim());
+    if (topicId?.trim()) sp.set("topicId", topicId.trim());
     return request<VocabularyDeckDetailDto>(
       `/api/vocabulary/decks/${deckId}?${sp.toString()}`
     );

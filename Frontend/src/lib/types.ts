@@ -120,6 +120,23 @@ export interface VocabularyDeckDetailDto {
   pageSize: number;
   totalItems: number;
   totalPages: number;
+  activeTopicId?: string | null;
+  activeTopicTitle?: string | null;
+}
+
+export interface DeckTopicSummaryDto {
+  topicId: string;
+  orderIndex: number;
+  title: string;
+  badge: string;
+  wordCount: number;
+  masteredCount: number;
+  sampleWords: string[];
+}
+
+export interface DeckTopicsResponseDto {
+  deck: VocabularyDeckSummaryDto;
+  topics: DeckTopicSummaryDto[];
 }
 
 export interface SrsQueueItemDto {

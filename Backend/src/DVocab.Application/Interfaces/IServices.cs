@@ -18,7 +18,8 @@ public interface IVocabularyService
 {
     Task<List<LanguageDto>> GetLanguagesAsync();
     Task<List<VocabularyDeckSummaryDto>> GetDecksAsync(Guid userId, string? languageCode, string? level, string? category, string? search);
-    Task<VocabularyDeckDetailDto?> GetDeckDetailAsync(Guid userId, Guid deckId, int page = 1, int pageSize = 50, string? search = null);
+    Task<DeckTopicsResponseDto?> GetDeckTopicsAsync(Guid userId, Guid deckId);
+    Task<VocabularyDeckDetailDto?> GetDeckDetailAsync(Guid userId, Guid deckId, int page = 1, int pageSize = 50, string? search = null, string? topicId = null);
     Task<VocabularyDeckDetailDto> CreateDeckAsync(Guid userId, CreateDeckRequest request);
     Task<VocabularyItemDto> AddWordToDeckAsync(Guid userId, Guid deckId, CreateVocabularyItemRequest request);
     Task<VocabularyDeckDetailDto?> CloneDeckAsync(Guid userId, Guid deckId);

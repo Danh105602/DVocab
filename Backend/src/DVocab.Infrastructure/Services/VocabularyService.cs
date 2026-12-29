@@ -119,12 +119,56 @@ public class VocabularyService : IVocabularyService
         }).ToList();
     }
 
+    public async Task<DeckTopicsResponseDto?> GetDeckTopicsAsync(Guid userId, Guid deckId)
+    {
+        var deck = await _db.VocabularyDecks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == deckId);
+        if (deck is null) return null;
+
+        var rawItems = await _db.VocabularyItems
+            .AsNoTracking()
+            .Where(i => i.DeckId == deckId)
+            .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex })
+            .ToListAsync();
+
+        var tuples = rawItems
+            .Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex))
+            .ToList();
+
+        var buckets = VocabularyTopicCatalog.BuildTopicsForDeck(deck.Id, deck.LanguageCode, deck.LevelTag, tuples);
+
+        var masteredSet = (await _db.UserWordProgresses
+            .AsNoTracking()
+            .Where(p => p.UserId == userId && p.VocabularyItem!.DeckId == deckId && p.MasteryState == WordMasteryState.Mastered)
+            .Select(p => p.VocabularyItemId)
+            .ToListAsync()).ToHashSet();
+
+        var now = DateTime.UtcNow;
+        var futureCount = await _db.UserWordProgresses
+            .AsNoTracking()
+            .CountAsync(p => p.UserId == userId && p.VocabularyItem!.DeckId == deckId && p.NextReviewAtUtc > now);
+
+        var summary = MapDeckSummaryFast(deck, rawItems.Count, masteredSet.Count, Math.Max(0, rawItems.Count - futureCount));
+        var topicDtos = buckets.Select(b => new DeckTopicSummaryDto(
+            b.TopicId,
+            b.OrderIndex,
+            b.Title,
+            b.Badge,
+            b.ItemIds.Count,
+            b.ItemIds.Count(id => masteredSet.Contains(id)),
+            b.SampleWords)).ToList();
+
+        return new DeckTopicsResponseDto(summary, topicDtos);
+    }
+
     public async Task<VocabularyDeckDetailDto?> GetDeckDetailAsync(
         Guid userId,
         Guid deckId,
         int page = 1,
         int pageSize = 50,
-        string? search = null)
+        string? search = null,
+        string? topicId = null)
     {
         var deck = await _db.VocabularyDecks
             .AsNoTracking()
@@ -140,6 +184,30 @@ public class VocabularyService : IVocabularyService
             .Where(i => i.DeckId == deckId);
 
         var totalDeckWords = await itemsQuery.CountAsync();
+
+        string? activeTopicId = null;
+        string? activeTopicTitle = null;
+        if (!string.IsNullOrWhiteSpace(topicId))
+        {
+            var rawForTopics = await _db.VocabularyItems
+                .AsNoTracking()
+                .Where(i => i.DeckId == deckId)
+                .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex })
+                .ToListAsync();
+            var buckets = VocabularyTopicCatalog.BuildTopicsForDeck(
+                deck.Id,
+                deck.LanguageCode,
+                deck.LevelTag,
+                rawForTopics.Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex)).ToList());
+
+            var matchedBucket = buckets.FirstOrDefault(b => string.Equals(b.TopicId, topicId.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (matchedBucket != null)
+            {
+                activeTopicId = matchedBucket.TopicId;
+                activeTopicTitle = matchedBucket.Title;
+                itemsQuery = itemsQuery.Where(i => matchedBucket.ItemIds.Contains(i.Id));
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -178,7 +246,7 @@ public class VocabularyService : IVocabularyService
         var summary = MapDeckSummaryFast(deck, totalDeckWords, masteredCount, Math.Max(0, totalDeckWords - futureCount));
         var mappedItems = pageItems.Select(i => MapItem(i, progresses.GetValueOrDefault(i.Id))).ToList();
 
-        return new VocabularyDeckDetailDto(summary, mappedItems, page, pageSize, filteredTotal, totalPages);
+        return new VocabularyDeckDetailDto(summary, mappedItems, page, pageSize, filteredTotal, totalPages, activeTopicId, activeTopicTitle);
     }
 
     public async Task<VocabularyDeckDetailDto> CreateDeckAsync(Guid userId, CreateDeckRequest request)

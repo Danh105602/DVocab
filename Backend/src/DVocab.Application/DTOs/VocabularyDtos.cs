@@ -99,7 +99,22 @@ public record VocabularyDeckDetailDto(
     int Page = 1,
     int PageSize = 50,
     int TotalItems = 0,
-    int TotalPages = 1);
+    int TotalPages = 1,
+    string? ActiveTopicId = null,
+    string? ActiveTopicTitle = null);
+
+public record DeckTopicSummaryDto(
+    string TopicId,
+    int OrderIndex,
+    string Title,
+    string Badge,
+    int WordCount,
+    int MasteredCount,
+    List<string> SampleWords);
+
+public record DeckTopicsResponseDto(
+    VocabularyDeckSummaryDto Deck,
+    List<DeckTopicSummaryDto> Topics);
 
 public record CreateVocabularyItemRequest(
     string Word,
