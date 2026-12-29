@@ -16,6 +16,7 @@ import {
   Bookmark,
   FileText,
   Type,
+  Search,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText } from "@/lib/speech";
@@ -99,6 +100,8 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     activeLanguage === "all" ? "en" : activeLanguage
   );
   const [selectedLevel, setSelectedLevel] = useState<string>("A1");
+  const [selectedPassageId, setSelectedPassageId] = useState<string | null>(null);
+  const [topicQuery, setTopicQuery] = useState("");
   const [selectedGlossary, setSelectedGlossary] = useState<ReadingGlossaryEntryDto | null>(null);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showPhonetic, setShowPhonetic] = useState(true);
@@ -146,13 +149,26 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     [allPassages, selectedLang]
   );
 
+  const levelPassages = useMemo(() => {
+    const q = topicQuery.trim().toLowerCase();
+    if (q) {
+      return langPassages.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.topic.toLowerCase().includes(q) ||
+          p.levelTag.toLowerCase().includes(q)
+      );
+    }
+    return langPassages.filter((p) => p.levelTag === selectedLevel);
+  }, [langPassages, selectedLevel, topicQuery]);
+
   const selected = useMemo(() => {
-    return (
-      langPassages.find((p) => p.levelTag === selectedLevel) ||
-      langPassages[0] ||
-      null
-    );
-  }, [langPassages, selectedLevel]);
+    if (selectedPassageId) {
+      const exact = levelPassages.find((p) => p.id === selectedPassageId);
+      if (exact) return exact;
+    }
+    return levelPassages[0] || langPassages[0] || null;
+  }, [levelPassages, langPassages, selectedPassageId]);
 
   // Reset quiz & timer whenever the active passage changes
   useEffect(() => {
@@ -200,14 +216,32 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
   function switchLanguage(code: LanguageCode) {
     stopAudio();
     setSelectedLang(code);
+    setTopicQuery("");
+    setSelectedPassageId(null);
     const meta = LANGUAGES.find((l) => l.code === code);
     if (meta) setSelectedLevel(meta.levels[0].tag);
   }
 
-  function goToNextLevel() {
-    const idx = langConfig.levels.findIndex((lv) => lv.tag === selectedLevel);
-    if (idx >= 0 && idx < langConfig.levels.length - 1) {
-      setSelectedLevel(langConfig.levels[idx + 1].tag);
+  function switchLevel(tag: string) {
+    stopAudio();
+    setTopicQuery("");
+    setSelectedLevel(tag);
+    setSelectedPassageId(null);
+  }
+
+  function goToNextLesson() {
+    if (!selected) return;
+    const curIdx = levelPassages.findIndex((p) => p.id === selected.id);
+    if (curIdx >= 0 && curIdx < levelPassages.length - 1) {
+      setSelectedPassageId(levelPassages[curIdx + 1].id);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const lvIdx = langConfig.levels.findIndex((lv) => lv.tag === selectedLevel);
+    if (lvIdx >= 0 && lvIdx < langConfig.levels.length - 1) {
+      setTopicQuery("");
+      setSelectedLevel(langConfig.levels[lvIdx + 1].tag);
+      setSelectedPassageId(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
@@ -284,14 +318,18 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  const hasNextLevel =
-    langConfig.levels.findIndex((lv) => lv.tag === selectedLevel) <
-    langConfig.levels.length - 1;
+  const hasNextLesson = useMemo(() => {
+    if (!selected) return false;
+    const curIdx = levelPassages.findIndex((p) => p.id === selected.id);
+    if (curIdx >= 0 && curIdx < levelPassages.length - 1) return true;
+    const lvIdx = langConfig.levels.findIndex((lv) => lv.tag === selectedLevel);
+    return lvIdx >= 0 && lvIdx < langConfig.levels.length - 1;
+  }, [selected, levelPassages, langConfig.levels, selectedLevel]);
 
   if (loading) {
     return (
       <div className="p-10 text-center text-zinc-400 rounded-2xl bg-[#1e1f24] border border-[#2c2e36]">
-        Đang tải thư viện 24 bài đọc hiểu thực tế...
+        Đang tải thư viện 72 bài đọc hiểu thực tế...
       </div>
     );
   }
@@ -312,7 +350,7 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
           Đọc hiểu Thực tế theo Ngôn ngữ &amp; Cấp bậc
         </h1>
         <p className="text-sm text-zinc-400 mt-1">
-          24 văn bản đời sống &amp; báo chí thực tế (Tin nhắn, Email đặt phòng/thuê nhà, Thông báo nhà ga, Bản tin thời sự, Tiểu luận) từ A1–C2, HSK 1–6, TOPIK 1–6. Chạm từ gạch chân để tra nghĩa &amp; nghe phát âm tức thì.
+          {allPassages.length} bài đọc thực tế (3 bài / cấp bậc · Tin nhắn, Email, Thông báo, Blog, Bản tin, Tiểu luận) cho 4 ngôn ngữ. Chọn ngôn ngữ, chọn cấp bậc rồi chọn bài học bạn muốn luyện.
         </p>
       </div>
 
@@ -364,15 +402,15 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {langConfig.levels.map((lv) => {
-            const passage = langPassages.find((p) => p.levelTag === lv.tag);
-            const active = selected?.levelTag === lv.tag;
-            const bestScore = passage ? completedIds[passage.id] : undefined;
+            const list = langPassages.filter((p) => p.levelTag === lv.tag);
+            const active = !topicQuery.trim() && selectedLevel === lv.tag;
+            const doneCount = list.filter((p) => completedIds[p.id] != null).length;
 
             return (
               <button
                 key={lv.tag}
                 type="button"
-                onClick={() => setSelectedLevel(lv.tag)}
+                onClick={() => switchLevel(lv.tag)}
                 className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
                   active
                     ? "bg-[#243451] border-[#4b6cb7]"
@@ -383,17 +421,97 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
                   <span className={`text-sm font-extrabold ${active ? "text-[#8ab4f8]" : "text-white"}`}>
                     {lv.tag}
                   </span>
-                  {bestScore != null ? (
-                    <span className="text-[10px] font-bold text-emerald-400">✓ {bestScore}%</span>
+                  {doneCount > 0 ? (
+                    <span className="text-[10px] font-bold text-emerald-400">
+                      ✓ {doneCount}/{list.length}
+                    </span>
                   ) : (
-                    <span className="text-[10px] text-zinc-500">~{passage?.estimatedMinutes ?? 4}p</span>
+                    <span className="text-[10px] font-semibold text-zinc-400">
+                      {list.length} bài
+                    </span>
                   )}
                 </div>
                 <div className="text-[11px] font-semibold text-zinc-300 truncate">
                   {lv.label}
                 </div>
-                <div className="text-[10px] text-zinc-400 line-clamp-1">
-                  {passage?.topic || "Đọc hiểu thực tế"}
+                <div className="text-[10px] text-zinc-400 truncate">
+                  {list[0]?.topic || "Đọc hiểu thực tế"}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== STEP 3: LESSON PICKER (3 REAL-WORLD LESSONS PER LEVEL) ==================== */}
+      <section className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+            <h2 className="text-sm font-bold text-white">
+              {topicQuery.trim()
+                ? `Kết quả tìm kiếm (${levelPassages.length} bài · ${langConfig.name})`
+                : `Bước 3 · Chọn bài đọc ${langConfig.name} ${selectedLevel} (${levelPassages.length} bài thực tế)`}
+            </h2>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={topicQuery}
+              onChange={(e) => {
+                setTopicQuery(e.target.value);
+                setSelectedPassageId(null);
+              }}
+              placeholder={`Tìm trong ${langPassages.length} bài ${langConfig.name}...`}
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#1c1d22] border border-[#2e3038] focus:border-[#5b8def] text-xs text-zinc-100 outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {levelPassages.map((p, idx) => {
+            const isSel = selected?.id === p.id;
+            const score = completedIds[p.id];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedPassageId(p.id)}
+                className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  isSel
+                    ? "bg-[#243451] border-[#4b6cb7]"
+                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                        isSel
+                          ? "bg-[#3b66f5] text-white"
+                          : "bg-[#272931] text-[#8ab4f8]"
+                      }`}
+                    >
+                      Bài {idx + 1} · {p.levelTag}
+                    </span>
+                    {score != null ? (
+                      <span className="text-[11px] font-bold text-emerald-400">
+                        ✓ {score}%
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-zinc-400">
+                        ~{p.estimatedMinutes} phút · +{p.xpReward} XP
+                      </span>
+                    )}
+                  </div>
+                  <div className={`text-sm font-bold leading-snug line-clamp-2 ${isSel ? "text-white" : "text-zinc-100"}`}>
+                    {p.title}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-[#2c2e36]/60">
+                  <span className="truncate">{p.topic}</span>
+                  <span className="shrink-0 ml-2">{p.questions.length} câu</span>
                 </div>
               </button>
             );
@@ -720,13 +838,13 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Đọc lại
                   </button>
-                  {hasNextLevel && (
+                  {hasNextLesson && (
                     <button
                       type="button"
-                      onClick={goToNextLevel}
+                      onClick={goToNextLesson}
                       className="px-4 py-2 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                     >
-                      Cấp độ tiếp theo <ArrowRight className="w-3.5 h-3.5" />
+                      Bài đọc tiếp theo <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>

@@ -41,19 +41,23 @@ public static class ReadingCatalog
             QuestionsJson = J(questions)
         };
 
-    public static List<ReadingPassage> BuildAll24Passages()
+    public static List<ReadingPassage> BuildAllPassages()
     {
-        var list = new List<ReadingPassage>(24);
+        var list = new List<ReadingPassage>(72);
         list.AddRange(EnglishReadings.Build());
+        list.AddRange(EnglishReadingsExtra.Build());
         list.AddRange(ChineseReadings.Build());
+        list.AddRange(ChineseReadingsExtra.Build());
         list.AddRange(KoreanReadings.Build());
+        list.AddRange(KoreanReadingsExtra.Build());
         list.AddRange(GermanReadings.Build());
+        list.AddRange(GermanReadingsExtra.Build());
         return list;
     }
 
     public static async Task EnsureAllLevelPassagesAsync(DVocabDbContext db)
     {
-        var canonical = BuildAll24Passages();
+        var canonical = BuildAllPassages();
         var canonicalTitles = canonical.Select(p => p.Title).ToHashSet();
 
         var existing = await db.ReadingPassages.ToListAsync();
