@@ -155,3 +155,20 @@ public record CreateGroupRequest(
 
 public record SendGroupMessageRequest(string Content, Guid? SharedDeckId = null);
 public record ShareDeckToGroupRequest(Guid DeckId);
+public record PomodoroCompleteRequest(int Minutes, string? Topic = null);
+public record GroupQuizAnswerRequest(Guid MessageId, int SelectedIndex);
+
+public record GroupActionResultDto(
+    bool Success,
+    string Message,
+    int XpAwarded,
+    GroupMessageDto? BroadcastMessage,
+    StreakSummaryDto? Streak);
+
+public record GroupQuizAnswerResultDto(
+    bool IsCorrect,
+    int CorrectIndex,
+    string CorrectAnswer,
+    string ExplanationVi,
+    int XpAwarded,
+    StreakSummaryDto? Streak);

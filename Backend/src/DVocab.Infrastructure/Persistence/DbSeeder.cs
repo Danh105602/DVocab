@@ -214,15 +214,21 @@ public static class DbSeeder
         // 5. Seed all 24 Authentic International Certification Exams (Cambridge/IELTS A1–C2, HSK 1–6, TOPIK 1–6, Goethe A1–C2)
         await ExamCatalog.EnsureAllLevelExamsAsync(db);
 
-        // 6. Seed Study Groups if missing
-        if (!await db.StudyGroups.AnyAsync())
+        // 6. Seed 8 Realistic Study Groups (2 per language across EN, ZH, KO, DE) — idempotent by InviteCode
         {
-            var enDeck = await db.VocabularyDecks.FirstAsync(d => d.LanguageCode == "en" && d.LevelTag == "C1");
-            var koDeck = await db.VocabularyDecks.FirstAsync(d => d.LanguageCode == "ko" && d.LevelTag == "TOPIK 3");
-            var zhDeck = await db.VocabularyDecks.FirstAsync(d => d.LanguageCode == "zh" && d.LevelTag == "HSK 4");
-            var deDeck = await db.VocabularyDecks.FirstAsync(d => d.LanguageCode == "de" && d.LevelTag == "B1");
+            var existingCodes = (await db.StudyGroups.AsNoTracking().Select(g => g.InviteCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var groups = new List<StudyGroup>
+            var enC1Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "en" && d.LevelTag == "C1");
+            var enB1Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "en" && d.LevelTag == "B1");
+            var koT3Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "ko" && d.LevelTag == "TOPIK 3");
+            var koT1Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "ko" && d.LevelTag == "TOPIK 1");
+            var zhH4Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "zh" && d.LevelTag == "HSK 4");
+            var zhH2Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "zh" && d.LevelTag == "HSK 2");
+            var deB1Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "de" && d.LevelTag == "B1");
+            var deA2Deck = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.LanguageCode == "de" && d.LevelTag == "A2");
+
+            var desiredGroups = new List<StudyGroup>
             {
                 new()
                 {
@@ -238,9 +244,59 @@ public static class DbSeeder
                     Messages = new List<GroupMessage>
                     {
                         new() { UserId = peer1.Id, SenderName = peer1.DisplayName, SenderAvatarColor = peer1.AvatarColor, Content = "Chào cả nhà! Hôm nay mình vừa xong 20 thẻ SRS Tiếng Anh C1 🔥", SentAtUtc = DateTime.UtcNow.AddHours(-3) },
-                        new() { UserId = demoUser.Id, SenderName = demoUser.DisplayName, SenderAvatarColor = demoUser.AvatarColor, Content = "Tuyệt vời! Tối nay 20h cả nhóm cùng làm đề IELTS Mini Mock Test nhé!", SentAtUtc = DateTime.UtcNow.AddHours(-1) }
+                        new() { UserId = demoUser.Id, SenderName = demoUser.DisplayName, SenderAvatarColor = demoUser.AvatarColor, Content = "Tuyệt vời! Tối nay 20h cả nhóm cùng vào Phòng Tập trung Pomodoro 25p rồi làm đề IELTS Mock nhé!", SentAtUtc = DateTime.UtcNow.AddHours(-1) }
                     },
-                    SharedDecks = new List<GroupSharedDeck> { new() { VocabularyDeckId = enDeck.Id, SharedByUserId = demoUser.Id } }
+                    SharedDecks = enC1Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = enC1Deck.Id, SharedByUserId = demoUser.Id } } : new()
+                },
+                new()
+                {
+                    Name = "Giao tiếp Công sở & TOEIC 800+",
+                    Description = "Luyện nghe chép hội thoại công việc, email chuyên nghiệp và đặt mục tiêu 150 XP mỗi ngày.",
+                    LanguageCode = "en", TargetLevel = "A2–B1", InviteCode = "EN-8001", OwnerId = peer1.Id,
+                    Members = new List<StudyGroupMember>
+                    {
+                        new() { UserId = peer1.Id, Role = GroupRole.Owner, WeeklyXp = 520 },
+                        new() { UserId = peer3.Id, Role = GroupRole.Member, WeeklyXp = 315 }
+                    },
+                    Messages = new List<GroupMessage>
+                    {
+                        new() { UserId = peer1.Id, SenderName = peer1.DisplayName, SenderAvatarColor = peer1.AvatarColor, Content = "Good morning team! Mọi người điểm danh giữ lửa sáng nay và thử 1 câu đố từ vựng nhé ⚡", SentAtUtc = DateTime.UtcNow.AddHours(-5) },
+                        new() { UserId = peer3.Id, SenderName = peer3.DisplayName, SenderAvatarColor = peer3.AvatarColor, Content = "[CHECKIN] Đức Anh (Berlin) đã điểm danh giữ lửa hôm nay! Chuỗi 🔥 7 ngày (+25 XP cho nhóm).", SentAtUtc = DateTime.UtcNow.AddHours(-2) }
+                    },
+                    SharedDecks = enB1Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = enB1Deck.Id, SharedByUserId = peer1.Id } } : new()
+                },
+                new()
+                {
+                    Name = "HSK 1–6 & Tập viết Chữ Hán chuẩn Bút thuận",
+                    Description = "Phân tích bộ thủ, âm Hán Việt, xem hoạt ảnh cách viết từng nét chữ Hán và thi thử HSK mỗi tuần.",
+                    LanguageCode = "zh", TargetLevel = "HSK 4", InviteCode = "ZH-4488", OwnerId = peer2.Id,
+                    Members = new List<StudyGroupMember>
+                    {
+                        new() { UserId = peer2.Id, Role = GroupRole.Owner, WeeklyXp = 540 },
+                        new() { UserId = peer1.Id, Role = GroupRole.Member, WeeklyXp = 310 }
+                    },
+                    Messages = new List<GroupMessage>
+                    {
+                        new() { UserId = peer2.Id, SenderName = peer2.DisplayName, SenderAvatarColor = peer2.AvatarColor, Content = "大家好! Học chữ Hán kết hợp xem hoạt ảnh từng nét viết trên DVocab nhớ nét cực lâu!", SentAtUtc = DateTime.UtcNow.AddHours(-2) }
+                    },
+                    SharedDecks = zhH4Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = zhH4Deck.Id, SharedByUserId = peer2.Id } } : new()
+                },
+                new()
+                {
+                    Name = "Nhập môn Tiếng Trung & Giao tiếp HSK 1–2",
+                    Description = "Dành cho người mới học Pinyin, 4 thanh điệu và hội thoại mua sắm, ăn uống hằng ngày.",
+                    LanguageCode = "zh", TargetLevel = "HSK 1–2", InviteCode = "ZH-1200", OwnerId = peer2.Id,
+                    Members = new List<StudyGroupMember>
+                    {
+                        new() { UserId = peer2.Id, Role = GroupRole.Owner, WeeklyXp = 410 },
+                        new() { UserId = demoUser.Id, Role = GroupRole.Member, WeeklyXp = 190 }
+                    },
+                    Messages = new List<GroupMessage>
+                    {
+                        new() { UserId = peer2.Id, SenderName = peer2.DisplayName, SenderAvatarColor = peer2.AvatarColor, Content = "你好! Ai mới học thanh 3 hay nhầm với thanh 2 thì vào phần Phát âm nghe mẫu 4 thanh điệu nhé!", SentAtUtc = DateTime.UtcNow.AddHours(-4) },
+                        new() { UserId = peer2.Id, SenderName = peer2.DisplayName, SenderAvatarColor = peer2.AvatarColor, Content = "[POMODORO] ⏱️ Hoàng Long (HSK 5) vừa hoàn thành phiên tập trung 25 phút · Mục tiêu: \"Viết 20 chữ Hán HSK 2\" (+50 XP đóng góp cho nhóm!).", SentAtUtc = DateTime.UtcNow.AddHours(-1) }
+                    },
+                    SharedDecks = zhH2Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = zhH2Deck.Id, SharedByUserId = peer2.Id } } : new()
                 },
                 new()
                 {
@@ -257,23 +313,23 @@ public static class DbSeeder
                     {
                         new() { UserId = peer1.Id, SenderName = peer1.DisplayName, SenderAvatarColor = peer1.AvatarColor, Content = "안녕하세요! Nhớ ôn kỹ bộ từ gốc Hán-Hàn từ TOPIK 1 đến TOPIK 6 để nhớ siêu nhanh nhé!", SentAtUtc = DateTime.UtcNow.AddHours(-4) }
                     },
-                    SharedDecks = new List<GroupSharedDeck> { new() { VocabularyDeckId = koDeck.Id, SharedByUserId = peer1.Id } }
+                    SharedDecks = koT3Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = koT3Deck.Id, SharedByUserId = peer1.Id } } : new()
                 },
                 new()
                 {
-                    Name = "HSK 1–6 & Tập viết Chữ Hán chuẩn Bút thuận",
-                    Description = "Phân tích bộ thủ, âm Hán Việt, xem hoạt ảnh cách viết từng nét chữ Hán và thi thử HSK mỗi tuần.",
-                    LanguageCode = "zh", TargetLevel = "HSK 4", InviteCode = "ZH-4488", OwnerId = peer2.Id,
+                    Name = "Giao tiếp Seoul & Nghe chép K-Drama",
+                    Description = "Luyện phản xạ nghe nói tiếng Hàn tự nhiên, học bảng chữ cái Hangul và quy tắc biến âm.",
+                    LanguageCode = "ko", TargetLevel = "TOPIK 1–2", InviteCode = "KO-1004", OwnerId = peer1.Id,
                     Members = new List<StudyGroupMember>
                     {
-                        new() { UserId = peer2.Id, Role = GroupRole.Owner, WeeklyXp = 540 },
-                        new() { UserId = peer1.Id, Role = GroupRole.Member, WeeklyXp = 310 }
+                        new() { UserId = peer1.Id, Role = GroupRole.Owner, WeeklyXp = 385 },
+                        new() { UserId = peer2.Id, Role = GroupRole.Member, WeeklyXp = 240 }
                     },
                     Messages = new List<GroupMessage>
                     {
-                        new() { UserId = peer2.Id, SenderName = peer2.DisplayName, SenderAvatarColor = peer2.AvatarColor, Content = "大家好! Học chữ Hán kết hợp xem hoạt ảnh từng nét viết trên DVocab nhớ nét cực lâu!", SentAtUtc = DateTime.UtcNow.AddHours(-2) }
+                        new() { UserId = peer1.Id, SenderName = peer1.DisplayName, SenderAvatarColor = peer1.AvatarColor, Content = "오늘도 화이팅! Hôm nay mọi người nghe chép 10 câu giao tiếp quán cà phê cùng nhóm nhé ☕", SentAtUtc = DateTime.UtcNow.AddHours(-3) }
                     },
-                    SharedDecks = new List<GroupSharedDeck> { new() { VocabularyDeckId = zhDeck.Id, SharedByUserId = peer2.Id } }
+                    SharedDecks = koT1Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = koT1Deck.Id, SharedByUserId = peer1.Id } } : new()
                 },
                 new()
                 {
@@ -289,13 +345,34 @@ public static class DbSeeder
                     {
                         new() { UserId = peer3.Id, SenderName = peer3.DisplayName, SenderAvatarColor = peer3.AvatarColor, Content = "Hallo zusammen! Mẹo nhỏ: danh từ đuôi -ung, -keit, -heit luôn là giống cái (die) nhé!", SentAtUtc = DateTime.UtcNow.AddHours(-5) }
                     },
-                    SharedDecks = new List<GroupSharedDeck> { new() { VocabularyDeckId = deDeck.Id, SharedByUserId = peer3.Id } }
+                    SharedDecks = deB1Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = deB1Deck.Id, SharedByUserId = peer3.Id } } : new()
+                },
+                new()
+                {
+                    Name = "Du học Nghề Đức A2–B1 & Luyện thi Goethe",
+                    Description = "Đồng hành ôn thi chứng chỉ Goethe A2/B1, sửa phát âm Umlaut và chia sẻ kinh nghiệm phỏng vấn.",
+                    LanguageCode = "de", TargetLevel = "Goethe A2", InviteCode = "DE-2025", OwnerId = peer3.Id,
+                    Members = new List<StudyGroupMember>
+                    {
+                        new() { UserId = peer3.Id, Role = GroupRole.Owner, WeeklyXp = 510 },
+                        new() { UserId = peer2.Id, Role = GroupRole.Member, WeeklyXp = 275 }
+                    },
+                    Messages = new List<GroupMessage>
+                    {
+                        new() { UserId = peer3.Id, SenderName = peer3.DisplayName, SenderAvatarColor = peer3.AvatarColor, Content = "Guten Abend! Ai đang ôn Goethe A2 thì bấm vào tab Bộ từ chung để học 15 từ chủ đề nhà ở hôm nay nhé 🇩🇪", SentAtUtc = DateTime.UtcNow.AddHours(-2) }
+                    },
+                    SharedDecks = deA2Deck != null ? new List<GroupSharedDeck> { new() { VocabularyDeckId = deA2Deck.Id, SharedByUserId = peer3.Id } } : new()
                 }
             };
-            db.StudyGroups.AddRange(groups);
-            await db.SaveChangesAsync();
+
+            var toAdd = desiredGroups.Where(g => !existingCodes.Contains(g.InviteCode)).ToList();
+            if (toAdd.Count > 0)
+            {
+                db.StudyGroups.AddRange(toAdd);
+                await db.SaveChangesAsync();
+            }
         }
-        else if (legacyDecks.Count > 0)
+        if (legacyDecks.Count > 0)
         {
             // Re-attach fresh official decks to groups whose shared deck was cleared during upgrade
             var groups = await db.StudyGroups.Include(g => g.SharedDecks).ToListAsync();

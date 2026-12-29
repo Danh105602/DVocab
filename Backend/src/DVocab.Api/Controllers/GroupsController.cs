@@ -54,6 +54,16 @@ public class GroupsController : ApiControllerBase
         return joined is null ? NotFound() : Ok(joined);
     }
 
+    [HttpPost("{groupId:guid}/leave")]
+    public async Task<IActionResult> LeaveGroup(Guid groupId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var left = await _groups.LeaveGroupAsync(userId, groupId);
+        return left
+            ? Ok(new { left = true })
+            : BadRequest(new { message = "Bạn không thể rời nhóm khi là trưởng nhóm duy nhất." });
+    }
+
     [HttpPost("join-code/{inviteCode}")]
     public async Task<ActionResult<StudyGroupDetailDto>> JoinByCode(string inviteCode)
     {
@@ -77,5 +87,53 @@ public class GroupsController : ApiControllerBase
         var userId = await ResolveUserIdAsync(_auth);
         var ok = await _groups.ShareDeckAsync(userId, groupId, request.DeckId);
         return ok ? Ok(new { shared = true }) : NotFound();
+    }
+
+    [HttpPost("{groupId:guid}/checkin")]
+    public async Task<ActionResult<GroupActionResultDto>> DailyCheckIn(Guid groupId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.DailyCheckInAsync(userId, groupId);
+        if (res.BroadcastMessage is not null)
+            await _hub.Clients.Group($"group-{groupId}").SendAsync("ReceiveGroupMessage", res.BroadcastMessage);
+        return Ok(res);
+    }
+
+    [HttpPost("{groupId:guid}/nudge/{targetUserId:guid}")]
+    public async Task<ActionResult<GroupActionResultDto>> NudgeMember(Guid groupId, Guid targetUserId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.NudgeMemberAsync(userId, groupId, targetUserId);
+        if (res.BroadcastMessage is not null)
+            await _hub.Clients.Group($"group-{groupId}").SendAsync("ReceiveGroupMessage", res.BroadcastMessage);
+        return Ok(res);
+    }
+
+    [HttpPost("{groupId:guid}/pomodoro-complete")]
+    public async Task<ActionResult<GroupActionResultDto>> CompletePomodoro(Guid groupId, [FromBody] PomodoroCompleteRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.CompletePomodoroAsync(userId, groupId, request);
+        if (res.BroadcastMessage is not null)
+            await _hub.Clients.Group($"group-{groupId}").SendAsync("ReceiveGroupMessage", res.BroadcastMessage);
+        return Ok(res);
+    }
+
+    [HttpPost("{groupId:guid}/quiz-challenge")]
+    public async Task<ActionResult<GroupActionResultDto>> CreateQuizChallenge(Guid groupId)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.CreateQuizChallengeAsync(userId, groupId);
+        if (res.BroadcastMessage is not null)
+            await _hub.Clients.Group($"group-{groupId}").SendAsync("ReceiveGroupMessage", res.BroadcastMessage);
+        return Ok(res);
+    }
+
+    [HttpPost("{groupId:guid}/quiz-answer")]
+    public async Task<ActionResult<GroupQuizAnswerResultDto>> AnswerQuizChallenge(Guid groupId, [FromBody] GroupQuizAnswerRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        var res = await _groups.AnswerQuizChallengeAsync(userId, groupId, request);
+        return res is null ? NotFound() : Ok(res);
     }
 }

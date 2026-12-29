@@ -65,7 +65,13 @@ public interface IStudyGroupService
     Task<StudyGroupDetailDto?> GetGroupDetailAsync(Guid userId, Guid groupId);
     Task<StudyGroupDetailDto> CreateGroupAsync(Guid userId, CreateGroupRequest request);
     Task<StudyGroupDetailDto?> JoinGroupAsync(Guid userId, Guid groupId);
+    Task<bool> LeaveGroupAsync(Guid userId, Guid groupId);
     Task<StudyGroupDetailDto?> JoinByInviteCodeAsync(Guid userId, string inviteCode);
     Task<GroupMessageDto> PostMessageAsync(Guid userId, Guid groupId, SendGroupMessageRequest request);
     Task<bool> ShareDeckAsync(Guid userId, Guid groupId, Guid deckId);
+    Task<GroupActionResultDto> DailyCheckInAsync(Guid userId, Guid groupId);
+    Task<GroupActionResultDto> NudgeMemberAsync(Guid userId, Guid groupId, Guid targetUserId);
+    Task<GroupActionResultDto> CompletePomodoroAsync(Guid userId, Guid groupId, PomodoroCompleteRequest request);
+    Task<GroupActionResultDto> CreateQuizChallengeAsync(Guid userId, Guid groupId);
+    Task<GroupQuizAnswerResultDto?> AnswerQuizChallengeAsync(Guid userId, Guid groupId, GroupQuizAnswerRequest request);
 }

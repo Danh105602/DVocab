@@ -1168,8 +1168,10 @@ export default function HomePage() {
           {section === "groups" && (
             <GroupsHub
               activeLanguage="all"
+              currentUser={user}
               availableDecks={allDecks}
-              onOpenDeck={(deckId) => openDeck(deckId, null)}
+              onOpenDeck={(deckId, startMode) => openDeck(deckId, startMode ?? null)}
+              onStreakUpdated={refreshProgress}
             />
           )}
 

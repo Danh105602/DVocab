@@ -267,10 +267,28 @@ public class ReadingAndExamService : IReadingAndExamService
 public class StudyGroupService : IStudyGroupService
 {
     private readonly DVocabDbContext _db;
+    private readonly ISrsAndStreakService _streak;
+    private static readonly JsonSerializerOptions QuizJsonOpts = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
 
-    public StudyGroupService(DVocabDbContext db)
+    private sealed class GroupQuizPayload
+    {
+        public string Word { get; set; } = string.Empty;
+        public string Phonetic { get; set; } = string.Empty;
+        public string LanguageCode { get; set; } = "en";
+        public string DeckTitle { get; set; } = string.Empty;
+        public List<string> Options { get; set; } = new();
+        public int CorrectIndex { get; set; }
+        public string Explanation { get; set; } = string.Empty;
+    }
+
+    public StudyGroupService(DVocabDbContext db, ISrsAndStreakService streak)
     {
         _db = db;
+        _streak = streak;
     }
 
     public async Task<List<StudyGroupSummaryDto>> GetGroupsAsync(Guid userId, string? languageCode)
@@ -502,5 +520,303 @@ public class StudyGroupService : IStudyGroupService
         });
         await _db.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<bool> LeaveGroupAsync(Guid userId, Guid groupId)
+    {
+        var member = await _db.StudyGroupMembers
+            .FirstOrDefaultAsync(m => m.StudyGroupId == groupId && m.UserId == userId);
+        if (member is null) return false;
+
+        var totalMembers = await _db.StudyGroupMembers.CountAsync(m => m.StudyGroupId == groupId);
+        if (member.Role == GroupRole.Owner && totalMembers <= 1)
+            return false;
+
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        _db.StudyGroupMembers.Remove(member);
+
+        if (member.Role == GroupRole.Owner)
+        {
+            var nextOwner = await _db.StudyGroupMembers
+                .Where(m => m.StudyGroupId == groupId && m.UserId != userId)
+                .OrderByDescending(m => m.WeeklyXp)
+                .FirstOrDefaultAsync();
+            if (nextOwner != null)
+                nextOwner.Role = GroupRole.Owner;
+        }
+
+        if (user != null)
+        {
+            _db.GroupMessages.Add(new GroupMessage
+            {
+                StudyGroupId = groupId,
+                UserId = userId,
+                SenderName = user.DisplayName,
+                SenderAvatarColor = user.AvatarColor,
+                Content = $"[SYSTEM] {user.DisplayName} đã rời khỏi nhóm học."
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    private async Task<StudyGroupMember?> EnsureMembershipAsync(Guid userId, Guid groupId)
+    {
+        var member = await _db.StudyGroupMembers
+            .FirstOrDefaultAsync(m => m.StudyGroupId == groupId && m.UserId == userId);
+        if (member is not null) return member;
+
+        var exists = await _db.StudyGroups.AnyAsync(g => g.Id == groupId);
+        if (!exists) return null;
+
+        member = new StudyGroupMember
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            Role = GroupRole.Member,
+            WeeklyXp = 0
+        };
+        _db.StudyGroupMembers.Add(member);
+        return member;
+    }
+
+    public async Task<GroupActionResultDto> DailyCheckInAsync(Guid userId, Guid groupId)
+    {
+        var member = await EnsureMembershipAsync(userId, groupId);
+        if (member is null)
+            return new GroupActionResultDto(false, "Không tìm thấy nhóm học.", 0, null, null);
+
+        var todayStart = DateTime.UtcNow.Date;
+        var alreadyCheckedIn = await _db.GroupMessages.AnyAsync(m =>
+            m.StudyGroupId == groupId &&
+            m.UserId == userId &&
+            m.SentAtUtc >= todayStart &&
+            m.Content.StartsWith("[CHECKIN]"));
+
+        if (alreadyCheckedIn)
+        {
+            var currentStreak = await _streak.GetStreakSummaryAsync(userId);
+            return new GroupActionResultDto(false, "Hôm nay bạn đã điểm danh cùng nhóm rồi! Quay lại vào ngày mai nhé 🔥", 0, null, currentStreak);
+        }
+
+        const int xp = 25;
+        member.WeeklyXp += xp;
+        var streakSummary = await _streak.AwardXpAndUpdateStreakAsync(userId, xp, 0, 2, "GroupCheckIn");
+        var user = await _db.Users.FirstAsync(u => u.Id == userId);
+
+        var msg = new GroupMessage
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            SenderName = user.DisplayName,
+            SenderAvatarColor = user.AvatarColor,
+            Content = $"[CHECKIN] {user.DisplayName} đã điểm danh giữ lửa hôm nay! Chuỗi 🔥 {streakSummary.CurrentStreak} ngày (+{xp} XP cho nhóm).",
+            SentAtUtc = DateTime.UtcNow
+        };
+        _db.GroupMessages.Add(msg);
+        await _db.SaveChangesAsync();
+
+        var dto = new GroupMessageDto(msg.Id, msg.StudyGroupId, msg.UserId, msg.SenderName, msg.SenderAvatarColor, msg.Content, null, null, msg.SentAtUtc);
+        return new GroupActionResultDto(true, $"Điểm danh thành công! +{xp} XP & giữ chuỗi {streakSummary.CurrentStreak} ngày 🔥", xp, dto, streakSummary);
+    }
+
+    public async Task<GroupActionResultDto> NudgeMemberAsync(Guid userId, Guid groupId, Guid targetUserId)
+    {
+        var member = await EnsureMembershipAsync(userId, groupId);
+        if (member is null)
+            return new GroupActionResultDto(false, "Không tìm thấy nhóm học.", 0, null, null);
+
+        var sender = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        var target = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == targetUserId);
+        if (sender is null || target is null)
+            return new GroupActionResultDto(false, "Không tìm thấy thành viên.", 0, null, null);
+
+        var msg = new GroupMessage
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            SenderName = sender.DisplayName,
+            SenderAvatarColor = sender.AvatarColor,
+            Content = $"[NUDGE] 🔔 {sender.DisplayName} vừa nhắc học {target.DisplayName}: \"Vào ôn vài thẻ để giữ chuỗi 🔥 {target.CurrentStreak} ngày nhé!\"",
+            SentAtUtc = DateTime.UtcNow
+        };
+        _db.GroupMessages.Add(msg);
+        await _db.SaveChangesAsync();
+
+        var dto = new GroupMessageDto(msg.Id, msg.StudyGroupId, msg.UserId, msg.SenderName, msg.SenderAvatarColor, msg.Content, null, null, msg.SentAtUtc);
+        return new GroupActionResultDto(true, $"Đã gửi lời nhắc giữ Streak tới {target.DisplayName}!", 0, dto, null);
+    }
+
+    public async Task<GroupActionResultDto> CompletePomodoroAsync(Guid userId, Guid groupId, PomodoroCompleteRequest request)
+    {
+        var member = await EnsureMembershipAsync(userId, groupId);
+        if (member is null)
+            return new GroupActionResultDto(false, "Không tìm thấy nhóm học.", 0, null, null);
+
+        var mins = Math.Clamp(request.Minutes, 1, 90);
+        var xp = Math.Clamp(mins * 2, 15, 120);
+        var topic = string.IsNullOrWhiteSpace(request.Topic) ? "Tự học tập trung cùng nhóm" : request.Topic.Trim();
+
+        member.WeeklyXp += xp;
+        var streakSummary = await _streak.AwardXpAndUpdateStreakAsync(userId, xp, 0, mins, "GroupPomodoro");
+        var user = await _db.Users.FirstAsync(u => u.Id == userId);
+
+        var msg = new GroupMessage
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            SenderName = user.DisplayName,
+            SenderAvatarColor = user.AvatarColor,
+            Content = $"[POMODORO] ⏱️ {user.DisplayName} vừa hoàn thành phiên tập trung {mins} phút · Mục tiêu: \"{topic}\" (+{xp} XP đóng góp cho nhóm!).",
+            SentAtUtc = DateTime.UtcNow
+        };
+        _db.GroupMessages.Add(msg);
+        await _db.SaveChangesAsync();
+
+        var dto = new GroupMessageDto(msg.Id, msg.StudyGroupId, msg.UserId, msg.SenderName, msg.SenderAvatarColor, msg.Content, null, null, msg.SentAtUtc);
+        return new GroupActionResultDto(true, $"Hoàn thành phiên tập trung {mins} phút! +{xp} XP cho bạn & nhóm.", xp, dto, streakSummary);
+    }
+
+    public async Task<GroupActionResultDto> CreateQuizChallengeAsync(Guid userId, Guid groupId)
+    {
+        var group = await _db.StudyGroups
+            .Include(g => g.SharedDecks)
+            .FirstOrDefaultAsync(g => g.Id == groupId);
+        if (group is null)
+            return new GroupActionResultDto(false, "Không tìm thấy nhóm học.", 0, null, null);
+
+        await EnsureMembershipAsync(userId, groupId);
+        var user = await _db.Users.FirstAsync(u => u.Id == userId);
+
+        var deckIds = group.SharedDecks.Select(sd => sd.VocabularyDeckId).ToList();
+        var poolQuery = _db.VocabularyItems
+            .AsNoTracking()
+            .Include(i => i.Deck)
+            .Where(i => i.Deck != null && i.MeaningVi != "" && i.Word != "");
+
+        List<VocabularyItem> candidates;
+        if (deckIds.Count > 0)
+        {
+            candidates = await poolQuery
+                .Where(i => deckIds.Contains(i.DeckId))
+                .Take(120)
+                .ToListAsync();
+        }
+        else
+        {
+            candidates = new List<VocabularyItem>();
+        }
+
+        if (candidates.Count < 4)
+        {
+            candidates = await poolQuery
+                .Where(i => i.Deck!.LanguageCode == group.LanguageCode)
+                .Take(160)
+                .ToListAsync();
+        }
+
+        if (candidates.Count < 4)
+            return new GroupActionResultDto(false, "Chưa đủ dữ liệu từ vựng để tạo câu đố cho nhóm này.", 0, null, null);
+
+        var picked = candidates[Random.Shared.Next(candidates.Count)];
+        var distractors = candidates
+            .Where(c => c.Id != picked.Id && !string.Equals(c.MeaningVi, picked.MeaningVi, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(3)
+            .Select(c => c.MeaningVi.Trim())
+            .ToList();
+
+        if (distractors.Count < 3)
+            return new GroupActionResultDto(false, "Chưa đủ phương án nhiễu cho câu đố.", 0, null, null);
+
+        var options = new List<string>(distractors) { picked.MeaningVi.Trim() }
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+        var correctIndex = options.IndexOf(picked.MeaningVi.Trim());
+
+        string? firstExample = null;
+        if (!string.IsNullOrWhiteSpace(picked.ExamplesJson) && picked.ExamplesJson != "[]")
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(picked.ExamplesJson);
+                if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+                {
+                    var el = doc.RootElement[0];
+                    if (el.TryGetProperty("sentence", out var sProp))
+                        firstExample = sProp.GetString();
+                }
+            }
+            catch { }
+        }
+
+        var hanVietPart = string.IsNullOrWhiteSpace(picked.HanVietOrRoot) ? "" : $" [Hán-Việt: {picked.HanVietOrRoot}]";
+        var explanation = string.IsNullOrWhiteSpace(firstExample)
+            ? $"\"{picked.Word}\" ({picked.Phonetic}){hanVietPart} có nghĩa là: {picked.MeaningVi}."
+            : $"\"{picked.Word}\" ({picked.Phonetic}){hanVietPart} = {picked.MeaningVi}. Ví dụ: {firstExample}";
+
+        var payload = new GroupQuizPayload
+        {
+            Word = picked.Word,
+            Phonetic = picked.Phonetic ?? string.Empty,
+            LanguageCode = group.LanguageCode,
+            DeckTitle = picked.Deck?.Title ?? group.Name,
+            Options = options,
+            CorrectIndex = correctIndex,
+            Explanation = explanation
+        };
+
+        var msg = new GroupMessage
+        {
+            StudyGroupId = groupId,
+            UserId = userId,
+            SenderName = user.DisplayName,
+            SenderAvatarColor = user.AvatarColor,
+            Content = "[QUIZ]" + JsonSerializer.Serialize(payload, QuizJsonOpts),
+            SharedDeckId = picked.DeckId,
+            SentAtUtc = DateTime.UtcNow
+        };
+        _db.GroupMessages.Add(msg);
+        await _db.SaveChangesAsync();
+
+        var dto = new GroupMessageDto(msg.Id, msg.StudyGroupId, msg.UserId, msg.SenderName, msg.SenderAvatarColor, msg.Content, msg.SharedDeckId, picked.Deck?.Title, msg.SentAtUtc);
+        return new GroupActionResultDto(true, "Đã tạo câu đố từ vựng mới cho cả nhóm!", 0, dto, null);
+    }
+
+    public async Task<GroupQuizAnswerResultDto?> AnswerQuizChallengeAsync(Guid userId, Guid groupId, GroupQuizAnswerRequest request)
+    {
+        var msg = await _db.GroupMessages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == request.MessageId && m.StudyGroupId == groupId);
+        if (msg is null || !msg.Content.StartsWith("[QUIZ]"))
+            return null;
+
+        var payload = JsonSerializer.Deserialize<GroupQuizPayload>(msg.Content[6..], QuizJsonOpts);
+        if (payload is null || payload.Options.Count == 0)
+            return null;
+
+        var isCorrect = request.SelectedIndex == payload.CorrectIndex;
+        var correctAnswer = payload.CorrectIndex >= 0 && payload.CorrectIndex < payload.Options.Count
+            ? payload.Options[payload.CorrectIndex]
+            : string.Empty;
+
+        int xp = isCorrect ? 15 : 3;
+        StreakSummaryDto? streakSummary = null;
+        var member = await EnsureMembershipAsync(userId, groupId);
+        if (member is not null)
+        {
+            member.WeeklyXp += xp;
+            await _db.SaveChangesAsync();
+            streakSummary = await _streak.AwardXpAndUpdateStreakAsync(userId, xp, 1, 1, "GroupQuiz");
+        }
+
+        return new GroupQuizAnswerResultDto(
+            isCorrect,
+            payload.CorrectIndex,
+            correctAnswer,
+            payload.Explanation,
+            xp,
+            streakSummary);
     }
 }

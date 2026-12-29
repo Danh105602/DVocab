@@ -4,7 +4,9 @@ import type {
   ExamDetailDto,
   ExamResultDto,
   ExamSummaryDto,
+  GroupActionResultDto,
   GroupMessageDto,
+  GroupQuizAnswerResultDto,
   LanguageDto,
   OAuthProviderStatusDto,
   PronunciationAssessResponse,
@@ -323,6 +325,10 @@ export const api = {
     request<StudyGroupDetailDto>(`/api/groups/${groupId}/join`, {
       method: "POST",
     }),
+  leaveGroup: (groupId: string) =>
+    request<{ left: boolean }>(`/api/groups/${groupId}/leave`, {
+      method: "POST",
+    }),
   joinGroupByCode: (inviteCode: string) =>
     request<StudyGroupDetailDto>(
       `/api/groups/join-code/${encodeURIComponent(inviteCode)}`,
@@ -341,5 +347,27 @@ export const api = {
     request<{ shared: boolean }>(`/api/groups/${groupId}/share-deck`, {
       method: "POST",
       body: JSON.stringify({ deckId }),
+    }),
+  groupCheckIn: (groupId: string) =>
+    request<GroupActionResultDto>(`/api/groups/${groupId}/checkin`, {
+      method: "POST",
+    }),
+  nudgeGroupMember: (groupId: string, targetUserId: string) =>
+    request<GroupActionResultDto>(`/api/groups/${groupId}/nudge/${targetUserId}`, {
+      method: "POST",
+    }),
+  completeGroupPomodoro: (groupId: string, minutes: number, topic: string) =>
+    request<GroupActionResultDto>(`/api/groups/${groupId}/pomodoro-complete`, {
+      method: "POST",
+      body: JSON.stringify({ minutes, topic }),
+    }),
+  createGroupQuizChallenge: (groupId: string) =>
+    request<GroupActionResultDto>(`/api/groups/${groupId}/quiz-challenge`, {
+      method: "POST",
+    }),
+  answerGroupQuiz: (groupId: string, messageId: string, selectedIndex: number) =>
+    request<GroupQuizAnswerResultDto>(`/api/groups/${groupId}/quiz-answer`, {
+      method: "POST",
+      body: JSON.stringify({ messageId, selectedIndex }),
     }),
 };

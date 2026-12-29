@@ -356,6 +356,30 @@ export interface StudyGroupDetailDto {
   sharedDecks: VocabularyDeckSummaryDto[];
 }
 
+export interface GroupActionResultDto {
+  success: boolean;
+  message: string;
+  xpAwarded: number;
+  broadcastMessage?: GroupMessageDto | null;
+  streak?: StreakSummaryDto | null;
+}
+
+export interface GroupQuizAnswerResultDto {
+  isCorrect: boolean;
+  correctIndex: number;
+  correctAnswer: string;
+  explanationVi: string;
+  xpAwarded: number;
+  streak?: StreakSummaryDto | null;
+}
+
+export interface GroupPresenceUser {
+  connectionId: string;
+  displayName: string;
+  isFocusing: boolean;
+  focusTopic: string;
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }
