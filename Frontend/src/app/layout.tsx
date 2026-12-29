@@ -9,13 +9,23 @@ const beVietnam = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
+  metadataBase: new URL("https://dvocab.vn"),
+  title: "DVocab.vn — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
   description:
     "Nền tảng học tiếng Anh, Trung, Hàn, Đức với 24 bộ từ vựng đủ 6 mức hạng, 9 chế độ học, cách viết chữ Hán từng nét, SRS, Thi thử, AI Gia sư, Nhóm học và Chuỗi Streak.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
     apple: "/icon.svg",
+  },
+  openGraph: {
+    title: "DVocab.vn — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
+    description:
+      "21.300+ từ vựng chuẩn 6 mức hạng, 72 bài đọc hiểu, 72 bộ đề thi quốc tế (IELTS · HSK · TOPIK · Goethe), AI Gia sư & Học nhóm.",
+    url: "https://dvocab.vn",
+    siteName: "DVocab.vn",
+    locale: "vi_VN",
+    type: "website",
   },
   appleWebApp: {
     capable: true,

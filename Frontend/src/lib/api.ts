@@ -34,7 +34,15 @@ import type {
 } from "./types";
 
 function resolveApiBase(): string {
-  let raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5080").trim();
+  const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim();
+  let raw = envUrl;
+  if (!raw) {
+    const isBrowserProd =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1";
+    raw = isBrowserProd ? "https://dvocab-api.onrender.com" : "http://localhost:5080";
+  }
   // Guard against Render's internal service hostname (e.g. "dvocab-api") lacking ".onrender.com"
   if (!/^https?:\/\//i.test(raw) && !raw.includes(".") && !raw.startsWith("localhost")) {
     raw = `${raw}.onrender.com`;

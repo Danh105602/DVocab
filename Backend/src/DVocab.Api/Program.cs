@@ -62,7 +62,9 @@ builder.Services.AddCors(options =>
                 if (extraOrigins.Contains(origin)) return true;
                 if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
                 var host = uri.Host.ToLowerInvariant();
-                return host is "localhost" or "127.0.0.1"
+                return host is "localhost" or "127.0.0.1" or "dvocab.vn"
+                    || host.EndsWith(".dvocab.vn")
+                    || host.EndsWith(".id.vn")
                     || host.EndsWith(".onrender.com")
                     || host.EndsWith(".vercel.app")
                     || host.EndsWith(".pages.dev")

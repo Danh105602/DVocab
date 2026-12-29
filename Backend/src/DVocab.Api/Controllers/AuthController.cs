@@ -351,7 +351,9 @@ public class AuthController : ApiControllerBase
         if (!string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
             var host = uri.Host.ToLowerInvariant();
-            if (host is "localhost" or "127.0.0.1"
+            if (host is "localhost" or "127.0.0.1" or "dvocab.vn"
+                || host.EndsWith(".dvocab.vn")
+                || host.EndsWith(".id.vn")
                 || host.EndsWith(".onrender.com")
                 || host.EndsWith(".vercel.app")
                 || host.EndsWith(".pages.dev")
