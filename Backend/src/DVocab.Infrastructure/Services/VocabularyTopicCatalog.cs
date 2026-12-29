@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using DVocab.Application.DTOs;
 using DVocab.Domain.Entities;
 
@@ -23,6 +24,8 @@ public static class VocabularyTopicCatalog
 
     private static readonly ConcurrentDictionary<string, List<TopicBucket>> Cache = new();
 
+    public static void ClearCache() => Cache.Clear();
+
     public static int ResolveTier(string? levelTag)
     {
         var t = (levelTag ?? "").Trim().ToUpperInvariant();
@@ -39,7 +42,7 @@ public static class VocabularyTopicCatalog
         Guid deckId,
         string languageCode,
         string levelTag,
-        List<(Guid Id, string Word, string MeaningVi, string? MeaningTarget, string PartOfSpeech, int OrderIndex)> items)
+        List<(Guid Id, string Word, string MeaningVi, string? MeaningTarget, string PartOfSpeech, int OrderIndex, string? LanguageMetaJson)> items)
     {
         var cacheKey = $"{deckId}:{items.Count}";
         if (Cache.TryGetValue(cacheKey, out var cached))
@@ -57,6 +60,11 @@ public static class VocabularyTopicCatalog
 
         foreach (var item in items.OrderBy(i => i.OrderIndex))
         {
+            // Priority 1: Use the verified pre-classified topicId persisted inside LanguageMetaJson!
+            string? matched = ExtractPersistedTopicId(item.LanguageMetaJson);
+            if (matched != null && !buckets.ContainsKey(matched))
+                matched = null;
+
             var rawWord = (item.Word ?? "").Trim().ToLowerInvariant();
             var rawVi = (item.MeaningVi ?? "").ToLowerInvariant();
             var rawTarget = (item.MeaningTarget ?? "").ToLowerInvariant();
@@ -64,24 +72,42 @@ public static class VocabularyTopicCatalog
             var normBlob = NormalizeTokenBlob($"{rawWord} {rawVi} {rawTarget}");
             var pos = (item.PartOfSpeech ?? "").ToLowerInvariant();
 
-            string? matched = null;
-            foreach (var spec in specs)
+            if (matched == null)
             {
-                if (spec.Slug == "pronouns")
+                foreach (var spec in specs)
                 {
-                    if (pos.Contains("pronoun") || pos.Contains("đại từ") || pos.Contains("代词") || pos.Contains("대명사"))
+                    if (spec.Slug == "pronouns")
                     {
-                        matched = spec.Slug;
-                        break;
+                        if (pos.Contains("pronoun") || pos.Contains("đại từ") || pos.Contains("代词") || pos.Contains("대명사"))
+                        {
+                            matched = spec.Slug;
+                            break;
+                        }
+                        foreach (var kw in spec.Keywords)
+                        {
+                            var k = kw.Trim().ToLowerInvariant();
+                            if (k.Length == 0) continue;
+                            bool isCjkOrHangul = k.Any(ch => (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xAC00 && ch <= 0xD7A3));
+                            bool hit = isCjkOrHangul
+                                ? rawWord == k || rawWord.StartsWith(k, StringComparison.Ordinal)
+                                : normWord.Contains($" {k} ", StringComparison.Ordinal);
+                            if (hit)
+                            {
+                                matched = spec.Slug;
+                                break;
+                            }
+                        }
+                        if (matched != null) break;
+                        continue;
                     }
-                    // For pronouns, ONLY match the target word itself (not explanatory Vietnamese definitions!)
+                    if (spec.Keywords.Length == 0) continue;
                     foreach (var kw in spec.Keywords)
                     {
                         var k = kw.Trim().ToLowerInvariant();
                         if (k.Length == 0) continue;
                         bool isCjkOrHangul = k.Any(ch => (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xAC00 && ch <= 0xD7A3));
                         bool hit = isCjkOrHangul
-                            ? rawWord == k || rawWord.StartsWith(k, StringComparison.Ordinal)
+                            ? (rawWord == k || (k.Length >= 2 && rawWord.Contains(k, StringComparison.Ordinal)))
                             : normWord.Contains($" {k} ", StringComparison.Ordinal);
                         if (hit)
                         {
@@ -90,24 +116,7 @@ public static class VocabularyTopicCatalog
                         }
                     }
                     if (matched != null) break;
-                    continue;
                 }
-                if (spec.Keywords.Length == 0) continue;
-                foreach (var kw in spec.Keywords)
-                {
-                    var k = kw.Trim().ToLowerInvariant();
-                    if (k.Length == 0) continue;
-                    bool isCjkOrHangul = k.Any(ch => (ch >= 0x4E00 && ch <= 0x9FFF) || (ch >= 0xAC00 && ch <= 0xD7A3));
-                    bool hit = isCjkOrHangul
-                        ? (rawWord.Contains(k, StringComparison.Ordinal) || rawVi.Contains(k, StringComparison.Ordinal))
-                        : normBlob.Contains($" {k} ", StringComparison.Ordinal);
-                    if (hit)
-                    {
-                        matched = spec.Slug;
-                        break;
-                    }
-                }
-                if (matched != null) break;
             }
 
             if (matched == null)
@@ -172,6 +181,24 @@ public static class VocabularyTopicCatalog
         return result;
     }
 
+    private static string? ExtractPersistedTopicId(string? metaJson)
+    {
+        if (string.IsNullOrWhiteSpace(metaJson) || !metaJson.Contains("topicId", StringComparison.OrdinalIgnoreCase))
+            return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(metaJson);
+            if (doc.RootElement.TryGetProperty("topicId", out var prop) ||
+                doc.RootElement.TryGetProperty("TopicId", out prop))
+            {
+                var val = prop.GetString();
+                if (!string.IsNullOrWhiteSpace(val)) return val.Trim();
+            }
+        }
+        catch { }
+        return null;
+    }
+
     private static string NormalizeTokenBlob(string text)
     {
         var sb = new System.Text.StringBuilder(text.Length + 2);
@@ -215,9 +242,10 @@ public static class VocabularyTopicCatalog
                 new[] { "mua", "bán", "tiền", "giá", "đắt", "rẻ", "cửa hàng", "siêu thị", "chợ", "thẻ", "thanh toán", "màu", "đỏ", "xanh", "vàng", "trắng", "đen", "hồng", "tím", "cam", "nâu", "xám", "buy", "sell", "money", "price", "expensive", "cheap", "shop", "store", "market", "pay", "color", "colour", "red", "blue", "green", "yellow", "white", "black", "pink", "买", "卖", "钱", "块", "贵", "便宜", "颜色", "红", "白", "黑", "사다", "팔다", "돈", "값", "비싸다", "싸다", "가게", "시장", "색", "빨간", "파란", "kaufen", "verkaufen", "geld", "preis", "teuer", "billig", "geschäft", "farbe", "rot", "blau", "grün", "weiß", "schwarz" }),
             new("health", "Cơ thể, sức khỏe và cảm xúc", "Cơ bản",
                 new[] { "cơ thể", "đầu", "mắt", "tai", "mũi", "miệng", "tay", "chân", "tim", "bụng", "ốm", "bệnh", "đau", "thuốc", "khỏe", "mệt", "vui", "buồn", "giận", "sợ", "thích", "yêu", "ghét", "hạnh phúc", "body", "head", "eye", "ear", "nose", "mouth", "hand", "foot", "heart", "sick", "ill", "pain", "medicine", "healthy", "tired", "happy", "sad", "angry", "love", "like", "身体", "病", "药", "高兴", "开心", "累", "喜欢", "爱", "몸", "머리", "눈", "손", "발", "아프다", "약", "기쁘다", "슬프다", "좋아하다", "사랑", "körper", "kopf", "auge", "hand", "fuß", "krank", "gesund", "müde", "glücklich", "traurig", "lieben" }),
+            new("grammar-words", "Giới từ, liên từ và mạo từ cơ bản", "Ngữ pháp", Array.Empty<string>()),
             new("verbs", "Động từ hành động thiết yếu hằng ngày", "Trọng tâm", Array.Empty<string>()),
             new("adjectives", "Tính từ & Trạng từ mô tả cơ bản", "Trọng tâm", Array.Empty<string>()),
-            new("core-extra", "Từ nối, giới từ và từ vựng nền tảng mở rộng", "Nền tảng", Array.Empty<string>())
+            new("core-extra", "Từ vựng nền tảng mở rộng", "Nền tảng", Array.Empty<string>())
         },
 
         2 => new List<TopicSpec>

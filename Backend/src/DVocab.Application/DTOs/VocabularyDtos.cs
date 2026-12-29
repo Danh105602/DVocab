@@ -55,6 +55,9 @@ public class LanguageMetaDto
     public string? VerbPrateritum { get; set; }
     public string? VerbPerfekt { get; set; }
     public string? CaseGov { get; set; }
+
+    // Semantic Topic Assignment (v3-topics)
+    public string? TopicId { get; set; }
 }
 
 public record VocabularyItemDto(

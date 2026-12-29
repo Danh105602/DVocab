@@ -8,7 +8,7 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v2-vi";
+    private const string PackVersionTag = "v3-topics";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -110,7 +110,7 @@ public static class JsonPackLoader
                     var hasCurrentPackVersion = (targetDeck.TagsCsv ?? string.Empty)
                         .Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase);
 
-                    // Already populated with v2 Vietnamese pack -> skip for instant restarts!
+                    // Already populated with latest v3-topics pack -> skip for instant restarts!
                     if (hasCurrentPackVersion && currentCount >= pd.Items.Count) continue;
 
                     // Load existing items for this deck so we can refresh v1 items in-place without breaking SRS links
@@ -140,22 +140,23 @@ public static class JsonPackLoader
 
                         if (existingByWord.TryGetValue(wordClean, out var existing))
                         {
-                            // Keep the top 10 hand-curated showcase words untouched; upgrade all bulk pack items in-place
-                            if (existing.OrderIndex >= 10)
-                            {
-                                existing.Phonetic = phonetic;
-                                existing.MeaningVi = item.MeaningVi ?? wordClean;
-                                existing.MeaningTarget = item.MeaningTarget;
-                                existing.HanVietOrRoot = item.HanVietOrRoot;
-                                existing.SecondaryScript = item.SecondaryScript ?? existing.SecondaryScript;
-                                existing.ExamplesJson = JsonSerializer.Serialize(item.Examples ?? new List<VocabExampleDto>(), JsonOpts);
-                                db.Entry(existing).State = EntityState.Modified;
-                                updatedCount++;
+                            // Refresh all pack items in-place with v3 verified meanings, examples & exact topicId
+                            existing.Phonetic = !string.IsNullOrWhiteSpace(phonetic) ? phonetic : existing.Phonetic;
+                            existing.PartOfSpeech = !string.IsNullOrWhiteSpace(item.PartOfSpeech) ? item.PartOfSpeech : existing.PartOfSpeech;
+                            existing.MeaningVi = item.MeaningVi ?? wordClean;
+                            existing.MeaningTarget = item.MeaningTarget;
+                            existing.HanVietOrRoot = item.HanVietOrRoot ?? existing.HanVietOrRoot;
+                            existing.SecondaryScript = item.SecondaryScript ?? existing.SecondaryScript;
+                            if (item.Examples is { Count: > 0 })
+                                existing.ExamplesJson = JsonSerializer.Serialize(item.Examples, JsonOpts);
+                            if (item.Meta is not null)
+                                existing.LanguageMetaJson = JsonSerializer.Serialize(item.Meta, JsonOpts);
+                            db.Entry(existing).State = EntityState.Modified;
+                            updatedCount++;
 
-                                if (updatedCount % 400 == 0)
-                                {
-                                    await db.SaveChangesAsync();
-                                }
+                            if (updatedCount % 400 == 0)
+                            {
+                                await db.SaveChangesAsync();
                             }
                             continue;
                         }
@@ -207,6 +208,7 @@ public static class JsonPackLoader
                     db.ChangeTracker.Clear();
                 }
             }
+            DVocab.Infrastructure.Services.VocabularyTopicCatalog.ClearCache();
         }
         finally
         {

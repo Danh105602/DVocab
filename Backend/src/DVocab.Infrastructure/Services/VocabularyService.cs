@@ -129,11 +129,11 @@ public class VocabularyService : IVocabularyService
         var rawItems = await _db.VocabularyItems
             .AsNoTracking()
             .Where(i => i.DeckId == deckId)
-            .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex })
+            .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex, i.LanguageMetaJson })
             .ToListAsync();
 
         var tuples = rawItems
-            .Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex))
+            .Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex, (string?)i.LanguageMetaJson))
             .ToList();
 
         var buckets = VocabularyTopicCatalog.BuildTopicsForDeck(deck.Id, deck.LanguageCode, deck.LevelTag, tuples);
@@ -192,13 +192,13 @@ public class VocabularyService : IVocabularyService
             var rawForTopics = await _db.VocabularyItems
                 .AsNoTracking()
                 .Where(i => i.DeckId == deckId)
-                .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex })
+                .Select(i => new { i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex, i.LanguageMetaJson })
                 .ToListAsync();
             var buckets = VocabularyTopicCatalog.BuildTopicsForDeck(
                 deck.Id,
                 deck.LanguageCode,
                 deck.LevelTag,
-                rawForTopics.Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex)).ToList());
+                rawForTopics.Select(i => (i.Id, i.Word, i.MeaningVi, i.MeaningTarget, i.PartOfSpeech, i.OrderIndex, (string?)i.LanguageMetaJson)).ToList());
 
             var matchedBucket = buckets.FirstOrDefault(b => string.Equals(b.TopicId, topicId.Trim(), StringComparison.OrdinalIgnoreCase));
             if (matchedBucket != null)
