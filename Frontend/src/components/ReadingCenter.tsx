@@ -19,7 +19,7 @@ import {
   Search,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { speakText } from "@/lib/speech";
+import { speakText, stopSpeaking } from "@/lib/speech";
 import { recordMistake } from "@/lib/mistakes";
 import FlagIcon from "@/components/FlagIcon";
 import {
@@ -192,9 +192,7 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
   }, [selected, result, startTime]);
 
   function stopAudio() {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopSpeaking();
     setIsSpeaking(false);
   }
 

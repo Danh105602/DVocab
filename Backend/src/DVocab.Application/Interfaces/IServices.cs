@@ -39,6 +39,7 @@ public interface ISrsAndStreakService
 public interface ISpeechService
 {
     Task<TtsResponse> SynthesizeSpeechAsync(TtsRequest request);
+    Task<byte[]?> SynthesizeAudioBytesAsync(string text, string languageCode, double rate = 1.0, string? accent = null);
     Task<PronunciationAssessResponse> AssessPronunciationAsync(PronunciationAssessRequest request);
 }
 

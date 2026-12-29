@@ -20,6 +20,25 @@ public class SpeechAndAiController : ApiControllerBase
     public async Task<ActionResult<TtsResponse>> SynthesizeSpeech([FromBody] TtsRequest request)
         => Ok(await _speech.SynthesizeSpeechAsync(request));
 
+    /// <summary>
+    /// Direct streamable MP3 endpoint for instant synchronous HTMLAudio playback on iOS Safari, Android Chrome & mobile WebViews.
+    /// </summary>
+    [HttpGet("speech/audio")]
+    public async Task<IActionResult> StreamAudio(
+        [FromQuery] string text,
+        [FromQuery] string lang = "en",
+        [FromQuery] double rate = 1.0,
+        [FromQuery] string? accent = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return BadRequest();
+        var bytes = await _speech.SynthesizeAudioBytesAsync(text, lang, rate, accent);
+        if (bytes is null || bytes.Length == 0)
+            return NotFound();
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(bytes, "audio/mpeg", enableRangeProcessing: true);
+    }
+
     [HttpPost("speech/assess")]
     public async Task<ActionResult<PronunciationAssessResponse>> AssessPronunciation([FromBody] PronunciationAssessRequest request)
         => Ok(await _speech.AssessPronunciationAsync(request));

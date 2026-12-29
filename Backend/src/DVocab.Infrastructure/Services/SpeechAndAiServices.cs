@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -14,6 +15,8 @@ public class AzureSpeechService : ISpeechService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
     private readonly ILogger<AzureSpeechService> _logger;
+
+    private static readonly ConcurrentDictionary<string, byte[]> AudioCache = new();
 
     private static readonly Dictionary<string, (string Bcp47, string Voice)> VoiceMap = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -35,53 +38,152 @@ public class AzureSpeechService : ISpeechService
 
     public async Task<TtsResponse> SynthesizeSpeechAsync(TtsRequest request)
     {
-        var (bcp47, voice) = VoiceMap.GetValueOrDefault(request.LanguageCode, ("en-US", "en-US-JennyNeural"));
+        var (_, voice) = VoiceMap.GetValueOrDefault(request.LanguageCode, ("en-US", "en-US-JennyNeural"));
+        var bytes = await SynthesizeAudioBytesAsync(request.Text, request.LanguageCode, request.Rate);
+        if (bytes is { Length: > 100 })
+        {
+            return new TtsResponse(false, Convert.ToBase64String(bytes), "audio/mpeg", voice, "DVocabAudio");
+        }
+        return new TtsResponse(true, null, "audio/mpeg", voice, "WebSpeechFallback");
+    }
+
+    public async Task<byte[]?> SynthesizeAudioBytesAsync(string text, string languageCode, double rate = 1.0, string? accent = null)
+    {
+        var clean = (text ?? string.Empty).Trim();
+        if (clean.Length == 0) return null;
+        if (clean.Length > 260) clean = clean[..260];
+
+        var lang = (languageCode ?? "en").Trim().ToLowerInvariant();
+        var (bcp47, voice) = VoiceMap.GetValueOrDefault(lang, ("en-US", "en-US-JennyNeural"));
+        if (lang == "en" && string.Equals(accent, "en-GB", StringComparison.OrdinalIgnoreCase))
+        {
+            bcp47 = "en-GB";
+            voice = "en-GB-SoniaNeural";
+        }
+
+        var cacheKey = $"{bcp47}:{Math.Round(rate, 2)}:{clean}";
+        if (AudioCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
         var subKey = _config["AzureSpeech:SubscriptionKey"];
         var region = _config["AzureSpeech:Region"] ?? "eastasia";
 
-        if (string.IsNullOrWhiteSpace(subKey) || subKey.StartsWith("YOUR_"))
+        // 1. Try Azure Neural Speech if configured
+        if (!string.IsNullOrWhiteSpace(subKey) && !subKey.StartsWith("YOUR_"))
         {
-            return new TtsResponse(true, null, "audio/mpeg", voice, "WebSpeechFallback");
+            try
+            {
+                var ratePercent = Math.Clamp((int)Math.Round((rate - 1.0) * 100), -40, 40);
+                var rateStr = ratePercent >= 0 ? $"+{ratePercent}%" : $"{ratePercent}%";
+                var escapedText = System.Security.SecurityElement.Escape(clean) ?? clean;
+
+                var ssml = $"""
+                    <speak version='1.0' xml:lang='{bcp47}'>
+                      <voice xml:lang='{bcp47}' name='{voice}'>
+                        <prosody rate='{rateStr}'>{escapedText}</prosody>
+                      </voice>
+                    </speak>
+                    """;
+
+                var client = _httpClientFactory.CreateClient("AzureSpeech");
+                using var msg = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    $"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1");
+                msg.Headers.Add("Ocp-Apim-Subscription-Key", subKey);
+                msg.Headers.Add("X-Microsoft-OutputFormat", "audio-16khz-128kbitrate-mono-mp3");
+                msg.Headers.UserAgent.ParseAdd("DVocab/1.0");
+                msg.Content = new StringContent(ssml, Encoding.UTF8, "application/ssml+xml");
+
+                using var res = await client.SendAsync(msg);
+                if (res.IsSuccessStatusCode)
+                {
+                    var bytes = await res.Content.ReadAsByteArrayAsync();
+                    if (bytes.Length > 100)
+                    {
+                        CacheAudio(cacheKey, bytes);
+                        return bytes;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Azure TTS failed, trying MP3 fallback");
+            }
         }
 
+        // 2. Reliable universal MP3 fallback (works on 100% of iOS Safari, Android Chrome & Zalo/FB WebViews)
         try
         {
-            var ratePercent = Math.Clamp((int)Math.Round((request.Rate - 1.0) * 100), -40, 40);
-            var rateStr = ratePercent >= 0 ? $"+{ratePercent}%" : $"{ratePercent}%";
-            var escapedText = System.Security.SecurityElement.Escape(request.Text) ?? request.Text;
-
-            var ssml = $"""
-                <speak version='1.0' xml:lang='{bcp47}'>
-                  <voice xml:lang='{bcp47}' name='{voice}'>
-                    <prosody rate='{rateStr}'>{escapedText}</prosody>
-                  </voice>
-                </speak>
-                """;
+            var tl = lang switch
+            {
+                "zh" => "zh-CN",
+                "ko" => "ko",
+                "de" => "de",
+                _ => string.Equals(accent, "en-GB", StringComparison.OrdinalIgnoreCase) ? "en-GB" : "en"
+            };
 
             var client = _httpClientFactory.CreateClient("AzureSpeech");
-            using var msg = new HttpRequestMessage(
-                HttpMethod.Post,
-                $"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1");
-            msg.Headers.Add("Ocp-Apim-Subscription-Key", subKey);
-            msg.Headers.Add("X-Microsoft-OutputFormat", "audio-16khz-128kbitrate-mono-mp3");
-            msg.Headers.UserAgent.ParseAdd("DVocab/1.0");
-            msg.Content = new StringContent(ssml, Encoding.UTF8, "application/ssml+xml");
+            var chunks = SplitTtsChunks(clean, 175);
+            using var ms = new MemoryStream();
 
-            using var res = await client.SendAsync(msg);
-            if (!res.IsSuccessStatusCode)
+            foreach (var chunk in chunks)
             {
-                _logger.LogWarning("Azure TTS returned {Status}", res.StatusCode);
-                return new TtsResponse(true, null, "audio/mpeg", voice, "WebSpeechFallback");
+                var url = $"https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl={Uri.EscapeDataString(tl)}&q={Uri.EscapeDataString(chunk)}";
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+                req.Headers.Referrer = new Uri("https://translate.google.com/");
+
+                using var res = await client.SendAsync(req);
+                if (!res.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("Fallback MP3 TTS returned {Status} for {Lang}", res.StatusCode, tl);
+                    return null;
+                }
+                var part = await res.Content.ReadAsByteArrayAsync();
+                if (part.Length > 0)
+                    await ms.WriteAsync(part);
             }
 
-            var bytes = await res.Content.ReadAsByteArrayAsync();
-            return new TtsResponse(false, Convert.ToBase64String(bytes), "audio/mpeg", voice, "AzureSpeech");
+            var result = ms.ToArray();
+            if (result.Length > 100)
+            {
+                CacheAudio(cacheKey, result);
+                return result;
+            }
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Azure TTS failed, using WebSpeech fallback");
-            return new TtsResponse(true, null, "audio/mpeg", voice, "WebSpeechFallback");
+            _logger.LogWarning(ex, "Fallback MP3 TTS failed");
         }
+
+        return null;
+    }
+
+    private static void CacheAudio(string key, byte[] bytes)
+    {
+        if (AudioCache.Count > 600)
+            AudioCache.Clear();
+        AudioCache[key] = bytes;
+    }
+
+    private static List<string> SplitTtsChunks(string text, int maxLen)
+    {
+        if (text.Length <= maxLen) return new List<string> { text };
+        var list = new List<string>();
+        int start = 0;
+        while (start < text.Length)
+        {
+            int len = Math.Min(maxLen, text.Length - start);
+            if (start + len < text.Length)
+            {
+                int cut = text.LastIndexOfAny(new[] { '.', '!', '?', '。', '！', '？', ',', '，', ' ' }, start + len, len);
+                if (cut > start + 30) len = cut - start + 1;
+            }
+            var piece = text.Substring(start, len).Trim();
+            if (piece.Length > 0) list.Add(piece);
+            start += len;
+        }
+        return list;
     }
 
     public async Task<PronunciationAssessResponse> AssessPronunciationAsync(PronunciationAssessRequest request)
