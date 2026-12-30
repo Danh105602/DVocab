@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
     description:
-      "50.000+ từ vựng chuẩn 37 bộ chuyên đề & cấp độ không trùng lặp, 72 bài đọc hiểu, 72 bộ đề thi quốc tế (IELTS · HSK · TOPIK · Goethe), AI Gia sư & Học nhóm.",
+      "50.000+ từ vựng chuẩn 37 bộ chuyên đề & cấp độ không trùng lặp, 120 bài đọc hiểu, 120 bộ đề thi quốc tế (IELTS · HSK · TOPIK · Goethe), Gõ câu 3 bước, Video 4 chế độ, Từ điển 50k & AI Gia sư.",
     url: "https://dvocab.vercel.app",
     siteName: "DVocab",
     locale: "vi_VN",

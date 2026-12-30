@@ -1,4 +1,8 @@
 import type { LanguageCode } from "@/lib/types";
+import { EN_TYPING_UNITS_EXTRA } from "@/data/typing/en";
+import { ZH_TYPING_UNITS_EXTRA } from "@/data/typing/zh";
+import { KO_TYPING_UNITS_EXTRA } from "@/data/typing/ko";
+import { DE_TYPING_UNITS_EXTRA } from "@/data/typing/de";
 
 export type TypingPosTag =
   | "pronoun"
@@ -54,7 +58,7 @@ export const POS_BADGE_META: Record<
   num: { label: "Số", bg: "bg-rose-500/15", border: "border-rose-400/45", text: "text-rose-300" },
 };
 
-export const SENTENCE_TYPING_UNITS: TypingUnit[] = [
+const BASE_SENTENCE_TYPING_UNITS: TypingUnit[] = [
   // ==================== ENGLISH ====================
   {
     id: "en-a1-u1",
@@ -586,4 +590,15 @@ export const SENTENCE_TYPING_UNITS: TypingUnit[] = [
       },
     ],
   },
+];
+
+export const SENTENCE_TYPING_UNITS: TypingUnit[] = [
+  ...BASE_SENTENCE_TYPING_UNITS.filter((u) => u.languageCode === "en"),
+  ...EN_TYPING_UNITS_EXTRA,
+  ...BASE_SENTENCE_TYPING_UNITS.filter((u) => u.languageCode === "zh"),
+  ...ZH_TYPING_UNITS_EXTRA,
+  ...BASE_SENTENCE_TYPING_UNITS.filter((u) => u.languageCode === "ko"),
+  ...KO_TYPING_UNITS_EXTRA,
+  ...BASE_SENTENCE_TYPING_UNITS.filter((u) => u.languageCode === "de"),
+  ...DE_TYPING_UNITS_EXTRA,
 ];

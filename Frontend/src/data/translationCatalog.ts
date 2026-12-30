@@ -1,4 +1,5 @@
 import type { LanguageCode } from "@/lib/types";
+import { TRANSLATION_ARTICLES_EXTRA } from "./translationExtra";
 
 export interface TranslationSentence {
   id: string;
@@ -19,7 +20,7 @@ export interface TranslationArticle {
   sentences: TranslationSentence[];
 }
 
-export const TRANSLATION_ARTICLES: TranslationArticle[] = [
+const BASE_TRANSLATION_ARTICLES: TranslationArticle[] = [
   // ==================== ENGLISH ====================
   {
     id: "tr-en-morning",
@@ -220,4 +221,15 @@ export const TRANSLATION_ARTICLES: TranslationArticle[] = [
       },
     ],
   },
+];
+
+export const TRANSLATION_ARTICLES: TranslationArticle[] = [
+  ...BASE_TRANSLATION_ARTICLES.filter((a) => a.languageCode === "en"),
+  ...TRANSLATION_ARTICLES_EXTRA.filter((a) => a.languageCode === "en"),
+  ...BASE_TRANSLATION_ARTICLES.filter((a) => a.languageCode === "zh"),
+  ...TRANSLATION_ARTICLES_EXTRA.filter((a) => a.languageCode === "zh"),
+  ...BASE_TRANSLATION_ARTICLES.filter((a) => a.languageCode === "ko"),
+  ...TRANSLATION_ARTICLES_EXTRA.filter((a) => a.languageCode === "ko"),
+  ...BASE_TRANSLATION_ARTICLES.filter((a) => a.languageCode === "de"),
+  ...TRANSLATION_ARTICLES_EXTRA.filter((a) => a.languageCode === "de"),
 ];

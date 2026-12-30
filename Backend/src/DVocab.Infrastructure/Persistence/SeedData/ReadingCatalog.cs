@@ -43,15 +43,19 @@ public static class ReadingCatalog
 
     public static List<ReadingPassage> BuildAllPassages()
     {
-        var list = new List<ReadingPassage>(72);
+        var list = new List<ReadingPassage>(120);
         list.AddRange(EnglishReadings.Build());
         list.AddRange(EnglishReadingsExtra.Build());
+        list.AddRange(EnglishReadingsVol3.Build());
         list.AddRange(ChineseReadings.Build());
         list.AddRange(ChineseReadingsExtra.Build());
+        list.AddRange(ChineseReadingsVol3.Build());
         list.AddRange(KoreanReadings.Build());
         list.AddRange(KoreanReadingsExtra.Build());
+        list.AddRange(KoreanReadingsVol3.Build());
         list.AddRange(GermanReadings.Build());
         list.AddRange(GermanReadingsExtra.Build());
+        list.AddRange(GermanReadingsVol3.Build());
         return list;
     }
 

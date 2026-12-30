@@ -60,7 +60,7 @@ public static class ExamCatalog
     /// </summary>
     public static async Task EnsureAllLevelExamsAsync(DVocabDbContext db)
     {
-        var canonical = new List<Exam>(72);
+        var canonical = new List<Exam>(120);
 
         // Phần 1 · Bộ 1: 24 hand-crafted official international certification exams
         var set1 = new List<Exam>();
@@ -89,6 +89,11 @@ public static class ExamCatalog
 
             canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 2, passages[0], passages[1], null));
             canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 3, passages[1], passages[2], passages[0]));
+            if (passages.Count >= 5)
+            {
+                canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 4, passages[3], passages[4], passages[1]));
+                canonical.Add(BuildCuratedSetFromPassages(lang, level, setNumber: 5, passages[4], passages[2], passages[3]));
+            }
         }
 
         var canonicalTitles = canonical.Select(e => e.Title).ToHashSet();
@@ -142,8 +147,23 @@ public static class ExamCatalog
         ReadingPassage? tertiary)
     {
         var (examType, certName, baseDur, passPct, baseXp) = GetCertSpec(lang, level);
-        var isSet3 = setNumber == 3;
-        var partLabel = isSet3 ? "Bộ 3 · Thi thử Online" : "Bộ 2 · Sưu tầm";
+        var isHeavySet = setNumber == 3 || setNumber == 5;
+        var partLabel = setNumber switch
+        {
+            2 => "Bộ 2 · Sưu tầm",
+            3 => "Bộ 3 · Thi thử Online",
+            4 => "Bộ 4 · Chuyên đề Thực chiến",
+            5 => "Bộ 5 · Tổng ôn Nâng cao",
+            _ => $"Bộ {setNumber}"
+        };
+        var setTitleSuffix = setNumber switch
+        {
+            2 => $"Đề thi thử Bộ 2 — Sưu tầm Thực tế ({certName})",
+            3 => $"Đề thi thử Bộ 3 — Thi thử Online Tổng lực ({certName})",
+            4 => $"Đề thi thử Bộ 4 — Chuyên đề Đời sống & Công việc ({certName})",
+            5 => $"Đề thi thử Bộ 5 — Tổng ôn Nâng cao Chuyên sâu ({certName})",
+            _ => $"Đề thi thử Bộ {setNumber} ({certName})"
+        };
 
         var g1 = SafeDeserialize<List<ReadingGlossaryEntryDto>>(primary.GlossaryJson) ?? new();
         var g2 = SafeDeserialize<List<ReadingGlossaryEntryDto>>(secondary.GlossaryJson) ?? new();
@@ -161,21 +181,19 @@ public static class ExamCatalog
             LanguageCode = lang,
             LevelTag = level,
             ExamType = $"{examType} · {partLabel}",
-            Title = isSet3
-                ? $"{level}: Đề thi thử Bộ 3 — Thi thử Online Tổng lực ({certName})"
-                : $"{level}: Đề thi thử Bộ 2 — Sưu tầm Thực tế ({certName})",
-            Description = isSet3
+            Title = $"{level}: {setTitleSuffix}",
+            Description = isHeavySet
                 ? $"Đề thi thử tổng lực chuẩn {certName} (15 câu · 4 phần: Nghe hiểu thực tế, Từ vựng/Ngữ pháp ngữ cảnh, 2 bài Đọc hiểu & Viết)."
-                : $"Bộ đề sưu tầm thực tế chuẩn {certName} (12 câu · 4 phần: Nghe hội thoại/văn bản, Từ vựng ngữ cảnh, Đọc hiểu & Viết).",
-            DurationMinutes = isSet3 ? Math.Max(22, baseDur) : Math.Max(18, baseDur - 5),
+                : $"Bộ đề luyện thi thực tế chuẩn {certName} (12 câu · 4 phần: Nghe hội thoại/văn bản, Từ vựng ngữ cảnh, Đọc hiểu & Viết).",
+            DurationMinutes = isHeavySet ? Math.Max(22, baseDur) : Math.Max(18, baseDur - 5),
             PassScorePercent = passPct,
-            XpReward = isSet3 ? baseXp + 25 : baseXp + 10
+            XpReward = isHeavySet ? baseXp + 25 : baseXp + 15
         };
 
         int order = 0;
 
-        // 1. LISTENING SECTION (3 Qs in Set 2, 4 Qs in Set 3)
-        int listenCount = isSet3 ? 4 : 3;
+        // 1. LISTENING SECTION (3 Qs in Set 2/4, 4 Qs in Set 3/5)
+        int listenCount = isHeavySet ? 4 : 3;
         for (int i = 0; i < listenCount && i < allGloss.Count; i++)
         {
             var target = allGloss[i];
@@ -261,7 +279,7 @@ public static class ExamCatalog
             });
         }
 
-        if (isSet3)
+        if (isHeavySet)
         {
             foreach (var rq in q2.Take(3))
             {
@@ -281,8 +299,8 @@ public static class ExamCatalog
             }
         }
 
-        // 4. WRITING / EXPRESSION SECTION (3 Qs in Set 2, 2 Qs in Set 3 -> exact 12 & 15 Qs!)
-        int writeCount = isSet3 ? 2 : 3;
+        // 4. WRITING / EXPRESSION SECTION (3 Qs in Set 2/4, 2 Qs in Set 3/5)
+        int writeCount = isHeavySet ? 2 : 3;
         var writeStart = Math.Max(0, allGloss.Count - writeCount);
         for (int i = 0; i < writeCount && (writeStart + i) < allGloss.Count; i++)
         {

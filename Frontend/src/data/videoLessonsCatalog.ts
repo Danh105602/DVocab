@@ -1,4 +1,5 @@
 import type { LanguageCode } from "@/lib/types";
+import { VIDEO_LESSONS_EXTRA } from "./videoLessonsExtra";
 
 export interface VideoTranscriptLine {
   id: string;
@@ -31,7 +32,7 @@ export interface VideoLesson {
   quiz: VideoQuizQuestion[];
 }
 
-export const VIDEO_LESSONS: VideoLesson[] = [
+const BASE_VIDEO_LESSONS: VideoLesson[] = [
   // ==================== ENGLISH ====================
   {
     id: "vid-en-coffee",
@@ -384,4 +385,15 @@ export const VIDEO_LESSONS: VideoLesson[] = [
       },
     ],
   },
+];
+
+export const VIDEO_LESSONS: VideoLesson[] = [
+  ...BASE_VIDEO_LESSONS.filter((v) => v.languageCode === "en"),
+  ...VIDEO_LESSONS_EXTRA.filter((v) => v.languageCode === "en"),
+  ...BASE_VIDEO_LESSONS.filter((v) => v.languageCode === "zh"),
+  ...VIDEO_LESSONS_EXTRA.filter((v) => v.languageCode === "zh"),
+  ...BASE_VIDEO_LESSONS.filter((v) => v.languageCode === "ko"),
+  ...VIDEO_LESSONS_EXTRA.filter((v) => v.languageCode === "ko"),
+  ...BASE_VIDEO_LESSONS.filter((v) => v.languageCode === "de"),
+  ...VIDEO_LESSONS_EXTRA.filter((v) => v.languageCode === "de"),
 ];

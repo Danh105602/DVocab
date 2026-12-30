@@ -144,8 +144,12 @@ public static class DbSeeder
             .Where(d => d.Visibility == DeckVisibility.Official)
             .ToListAsync();
 
-        // Remove legacy official decks that are replaced by the full 24-tier catalog
-        var legacyDecks = existingOfficial.Where(d => !canonicalTitles.Contains(d.Title)).ToList();
+        // Remove legacy official decks that are replaced by the full 24-tier catalog (preserve v4/v5 JsonPackLoader tracks!)
+        var legacyDecks = existingOfficial
+            .Where(d => !canonicalTitles.Contains(d.Title)
+                && !(d.TagsCsv ?? string.Empty).Contains("v5-50k", StringComparison.OrdinalIgnoreCase)
+                && !(d.TagsCsv ?? string.Empty).Contains("v4-gvocab", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         if (legacyDecks.Count > 0)
         {
             var legacyIds = legacyDecks.Select(d => d.Id).ToList();
