@@ -159,3 +159,23 @@ public record AiProviderStatusDto(
     bool HasServerGroq,
     bool HasServerOpenAi,
     string ActiveServerProvider);
+
+public record GradeTranslationRequest(
+    string LanguageCode,
+    string Direction, // "vi_to_target" | "target_to_vi"
+    string SourceText,
+    string ReferenceText,
+    string UserTranslation,
+    List<string>? AlternativeReferences = null,
+    string? GrammarHint = null);
+
+public record GradeTranslationResponse(
+    int Score,
+    string Verdict,
+    string FeedbackVi,
+    string GrammarTipVi,
+    string NaturalVersion,
+    List<string> MatchedTokens,
+    List<string> MissingTokens,
+    int XpAwarded,
+    StreakSummaryDto? Streak);

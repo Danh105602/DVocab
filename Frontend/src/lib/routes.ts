@@ -25,6 +25,10 @@ export const ROUTE_LABELS: Record<string, string> = {
   "/grammar": "Thư viện Ngữ pháp",
   "/mistakes": "Sổ tay Lỗi sai",
   "/srs": "Ôn tập Lặp ngắt quãng SRS",
+  "/sentence-typing": "Gõ câu 3 bước",
+  "/video": "Học qua Video",
+  "/translation": "Đọc & Luyện dịch",
+  "/dictionary": "Từ điển 50k từ",
 };
 
 export function isLanguageCode(val: string | undefined | null): val is LanguageCode {

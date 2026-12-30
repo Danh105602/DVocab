@@ -6,6 +6,7 @@ import { Home, ChevronRight, Menu, Flame, Gem, Plus } from "lucide-react";
 import FlagIcon from "@/components/FlagIcon";
 import PwaManager from "@/components/PwaManager";
 import ThemeToggle from "@/components/ThemeToggle";
+import StudyGoalWidget from "@/components/StudyGoalWidget";
 import { useDVocab } from "@/context/DVocabContext";
 import { deckUrl, isLanguageCode, langUrl, ROUTE_LABELS } from "@/lib/routes";
 import { LANG_META } from "@/lib/types";
@@ -96,6 +97,7 @@ export default function TopHeader({ onOpenMobileMenu }: TopHeaderProps) {
       <div className="flex items-center gap-2">
         <PwaManager />
         <ThemeToggle variant="compact" />
+        <StudyGoalWidget variant="compact" />
         {streak && (
           <Link
             href="/overview"

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brain, ChevronRight } from "lucide-react";
 import StreakBanner from "@/components/StreakBanner";
+import StudyGoalWidget from "@/components/StudyGoalWidget";
 import AnalyticsDashboard from "@/components/AnalyticsDashboard";
 import FlagIcon from "@/components/FlagIcon";
 import { useDVocab } from "@/context/DVocabContext";
@@ -39,6 +40,8 @@ export default function OverviewPage() {
         totalXp={user?.totalXp ?? 0}
         onRefresh={refreshProgress}
       />
+
+      <StudyGoalWidget variant="card" />
 
       {srsDashboard && (
         <div className="p-5 rounded-xl bg-[#1e1f24] border border-[#2c2e36] flex flex-wrap items-center justify-between gap-4">

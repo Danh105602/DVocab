@@ -17,6 +17,7 @@ public interface IAuthService
 public interface IVocabularyService
 {
     Task<List<LanguageDto>> GetLanguagesAsync();
+    Task<List<DictionaryEntryDto>> SearchDictionaryAsync(Guid userId, string query, string? languageCode = null, int limit = 30);
     Task<List<VocabularyDeckSummaryDto>> GetDecksAsync(Guid userId, string? languageCode, string? level, string? category, string? search);
     Task<DeckTopicsResponseDto?> GetDeckTopicsAsync(Guid userId, Guid deckId);
     Task<VocabularyDeckDetailDto?> GetDeckDetailAsync(Guid userId, Guid deckId, int page = 1, int pageSize = 50, string? search = null, string? topicId = null);
@@ -86,6 +87,7 @@ public interface IAiStudioService
     Task<AiChatResponse> ChatWithTutorAsync(Guid userId, AiChatRequest request);
     Task<RoleplayTurnResponse> ReplyRoleplayAsync(Guid userId, RoleplayTurnRequest request);
     Task<EssayRubricResponse> GradeEssayAsync(Guid userId, EssayRubricRequest request);
+    Task<GradeTranslationResponse> GradeTranslationAsync(Guid userId, GradeTranslationRequest request);
     Task<SmartVocabExtractResponse> ExtractVocabularyAsync(Guid userId, SmartVocabExtractRequest request);
     Task<AnalyticsOverviewDto> GetAnalyticsOverviewAsync(Guid userId);
     Task<ClaimQuestResponse> ClaimQuestRewardAsync(Guid userId, ClaimQuestRequest request);

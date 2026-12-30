@@ -6,11 +6,13 @@ import type {
   ClaimQuestResponse,
   CompleteSessionResponse,
   DeckTopicsResponseDto,
+  DictionaryEntryDto,
   EssayRubricResponse,
   ExamAttemptSummaryDto,
   ExamDetailDto,
   ExamResultDto,
   ExamSummaryDto,
+  GradeTranslationResponse,
   GroupActionResultDto,
   GroupMessageDto,
   GroupQuizAnswerResultDto,
@@ -467,5 +469,25 @@ export const api = {
     request<ClaimQuestResponse>("/api/ai-studio/claim-quest", {
       method: "POST",
       body: JSON.stringify({ questId, rewardGems, rewardXp }),
+    }),
+  searchDictionary: (q: string, language: string = "all", limit = 30) => {
+    const sp = new URLSearchParams();
+    if (q.trim()) sp.set("q", q.trim());
+    if (language && language !== "all") sp.set("language", language);
+    sp.set("limit", String(limit));
+    return request<DictionaryEntryDto[]>(`/api/vocabulary/dictionary?${sp.toString()}`);
+  },
+  gradeTranslation: (payload: {
+    languageCode: string;
+    direction: "vi_to_target" | "target_to_vi";
+    sourceText: string;
+    referenceText: string;
+    userTranslation: string;
+    alternativeReferences?: string[];
+    grammarHint?: string;
+  }) =>
+    request<GradeTranslationResponse>("/api/ai-studio/grade-translation", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
 };

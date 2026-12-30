@@ -20,6 +20,10 @@ import {
   ChevronRight,
   ChevronLeft,
   X,
+  Keyboard,
+  Film,
+  Languages,
+  BookA,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useDVocab } from "@/context/DVocabContext";
@@ -60,6 +64,10 @@ export default function Sidebar({
   ];
 
   const skillNav: NavItem[] = [
+    { href: "/sentence-typing", label: "Gõ câu 3 bước", icon: Keyboard },
+    { href: "/video", label: "Học qua Video", icon: Film },
+    { href: "/translation", label: "Đọc & Luyện dịch", icon: Languages },
+    { href: "/dictionary", label: "Từ điển 50k từ", icon: BookA },
     { href: "/listen-speak", label: "Nghe chép & Nói theo", icon: Headphones },
     { href: "/pronunciation", label: "Phát âm & chữ viết", icon: AudioLines },
     { href: "/ai-chat", label: "Trò chuyện với AI", icon: Bot },

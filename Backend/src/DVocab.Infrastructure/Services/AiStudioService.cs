@@ -870,4 +870,179 @@ public class AiStudioService : IAiStudioService
         "de" => "Heutzutage spielt das digitale Sprachenlernen eine immer größere Rolle im Alltag. Einerseits ermöglichen moderne Apps ein flexibles Training von Wortschatz und Aussprache. Andererseits bleibt die regelmäßige Wiederholung entscheidend für nachhaltigen Erfolg. Zusammenfassend lässt sich sagen, dass Kontinuität und Praxis der beste Weg zum Sprachziel sind.",
         _ => $"In today's interconnected world, mastering a foreign language at the {level} level opens substantial academic and career opportunities. While digital tools make daily exposure more accessible than ever, consistent spaced repetition and active speaking practice remain indispensable. Therefore, learners who combine structured goals with daily engagement achieve the strongest long-term fluency."
     };
+
+    public async Task<GradeTranslationResponse> GradeTranslationAsync(Guid userId, GradeTranslationRequest request)
+    {
+        var lang = (request.LanguageCode ?? "en").Trim().ToLowerInvariant();
+        var userText = (request.UserTranslation ?? string.Empty).Trim();
+        var refText = (request.ReferenceText ?? string.Empty).Trim();
+
+        if (string.IsNullOrWhiteSpace(userText))
+        {
+            return new GradeTranslationResponse(
+                0,
+                "Chưa có bài dịch",
+                "Bạn hãy nhập câu dịch trước khi chấm điểm nhé.",
+                request.GrammarHint ?? "Gợi ý: đọc kỹ chủ ngữ, động từ chính và thì của câu.",
+                refText,
+                new List<string>(),
+                new List<string>(),
+                0,
+                null);
+        }
+
+        var refs = new List<string> { refText };
+        if (request.AlternativeReferences is { Count: > 0 })
+            refs.AddRange(request.AlternativeReferences.Where(r => !string.IsNullOrWhiteSpace(r)));
+
+        bool isCjkTarget = request.Direction == "vi_to_target" && lang == "zh";
+
+        int bestScore = 0;
+        var bestMatched = new List<string>();
+        var bestMissing = new List<string>();
+        string bestRef = refText;
+
+        foreach (var candRef in refs)
+        {
+            var (sc, matched, missing) = ScoreTranslationPair(userText, candRef, isCjkTarget);
+            if (sc > bestScore)
+            {
+                bestScore = sc;
+                bestMatched = matched;
+                bestMissing = missing;
+                bestRef = candRef;
+            }
+        }
+
+        string verdict;
+        string feedbackVi;
+        if (bestScore >= 90)
+        {
+            verdict = "Đúng nghĩa · Tự nhiên";
+            feedbackVi = "Tuyệt vời! Câu dịch của bạn rất sát nghĩa, đúng cấu trúc và tự nhiên như người bản xứ.";
+        }
+        else if (bestScore >= 72)
+        {
+            verdict = "Đúng ý chính · Cần chỉnh nhỏ";
+            feedbackVi = bestMissing.Count > 0
+                ? $"Bạn đã nắm rất tốt ý chính! Lưu ý bổ sung hoặc điều chỉnh các thành phần: {string.Join(", ", bestMissing.Take(4))} để câu tự nhiên hơn."
+                : "Bạn đã truyền đạt đúng ý chính! Hãy so sánh với câu bản xứ mẫu bên dưới để tối ưu cách diễn đạt.";
+        }
+        else if (bestScore >= 45)
+        {
+            verdict = "Đúng một phần";
+            feedbackVi = bestMissing.Count > 0
+                ? $"Đã đúng một số từ khóa nhưng còn thiếu ý quan trọng ({string.Join(", ", bestMissing.Take(5))}). Hãy xem cấu trúc gợi ý và thử dịch lại."
+                : "Câu dịch mới đạt một phần ý nghĩa. Hãy chú ý trật tự từ và thì động từ rồi thử lại.";
+        }
+        else
+        {
+            verdict = "Cần dịch lại";
+            feedbackVi = "Câu dịch hiện chưa khớp với nghĩa gốc. Hãy tham khảo bản dịch chuẩn và ghi chú ngữ pháp rồi gõ lại để nhớ sâu hơn.";
+        }
+
+        var langTip = !string.IsNullOrWhiteSpace(request.GrammarHint)
+            ? request.GrammarHint!
+            : lang switch
+            {
+                "zh" => "Mẹo dịch tiếng Trung: Trật tự chuẩn thường là Chủ ngữ + Thời gian + Địa điểm + Động từ + Tân ngữ.",
+                "ko" => "Mẹo dịch tiếng Hàn: Động từ luôn đứng cuối câu; nhớ dùng tiểu từ chủ ngữ/tân ngữ (-은/는, -이/가, -을/를) và đuôi kính ngữ (-아요/어요).",
+                "de" => "Mẹo dịch tiếng Đức: Động từ chia luôn đứng vị trí số 2 trong mệnh đề chính; viết hoa tất cả danh từ và chú ý giống/cách (Nominativ/Akkusativ/Dativ).",
+                _ => "Mẹo dịch tiếng Anh: Chú ý thì động từ, mạo từ (a/an/the), giới từ đi kèm và trật tự Tính từ đứng trước Danh từ."
+            };
+
+        int xp = bestScore >= 70 ? 15 : bestScore >= 45 ? 8 : 3;
+        var streak = await _streak.AwardXpAndUpdateStreakAsync(userId, xp, 1, 1, "Translation");
+
+        return new GradeTranslationResponse(
+            bestScore,
+            verdict,
+            feedbackVi,
+            langTip,
+            bestRef,
+            bestMatched,
+            bestMissing,
+            xp,
+            streak);
+    }
+
+    private static (int Score, List<string> Matched, List<string> Missing) ScoreTranslationPair(
+        string userText,
+        string refText,
+        bool isCjk)
+    {
+        static string StripPunct(string s)
+            => Regex.Replace(s.ToLowerInvariant(), @"[\p{P}\p{S}]", " ").Trim();
+
+        var uClean = StripPunct(userText);
+        var rClean = StripPunct(refText);
+
+        if (string.Equals(uClean.Replace(" ", ""), rClean.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))
+        {
+            var allToks = TokenizeForTranslation(rClean, isCjk);
+            return (100, allToks, new List<string>());
+        }
+
+        var uTokens = TokenizeForTranslation(uClean, isCjk);
+        var rTokens = TokenizeForTranslation(rClean, isCjk);
+        if (rTokens.Count == 0) return (0, new List<string>(), new List<string>());
+
+        var uSet = new HashSet<string>(uTokens, StringComparer.OrdinalIgnoreCase);
+        var matched = new List<string>();
+        var missing = new List<string>();
+
+        foreach (var rt in rTokens)
+        {
+            if (uSet.Contains(rt))
+                matched.Add(rt);
+            else
+                missing.Add(rt);
+        }
+
+        double recall = (double)matched.Count / rTokens.Count;
+        double precision = uTokens.Count > 0
+            ? (double)uTokens.Count(t => rTokens.Contains(t, StringComparer.OrdinalIgnoreCase)) / uTokens.Count
+            : 0;
+        double f1 = (precision + recall) > 0 ? (2 * precision * recall) / (precision + recall) : 0;
+
+        // Character similarity boost for morphological variations (e.g. German/Korean inflections)
+        var uCompact = uClean.Replace(" ", "");
+        var rCompact = rClean.Replace(" ", "");
+        int dist = ComputeEditDistance(uCompact, rCompact);
+        int maxLen = Math.Max(1, Math.Max(uCompact.Length, rCompact.Length));
+        double charSim = Math.Max(0, 1.0 - (double)dist / maxLen);
+
+        int score = (int)Math.Round(Math.Clamp((f1 * 0.65 + charSim * 0.35) * 100.0, 0, 100));
+        return (score, matched.Distinct().ToList(), missing.Distinct().ToList());
+    }
+
+    private static List<string> TokenizeForTranslation(string clean, bool isCjk)
+    {
+        if (isCjk)
+        {
+            return clean.Where(c => !char.IsWhiteSpace(c)).Select(c => c.ToString()).ToList();
+        }
+        return clean.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    }
+
+    private static int ComputeEditDistance(string a, string b)
+    {
+        if (a.Length == 0) return b.Length;
+        if (b.Length == 0) return a.Length;
+        int n = a.Length, m = b.Length;
+        var prev = new int[m + 1];
+        var curr = new int[m + 1];
+        for (int j = 0; j <= m; j++) prev[j] = j;
+        for (int i = 1; i <= n; i++)
+        {
+            curr[0] = i;
+            for (int j = 1; j <= m; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                curr[j] = Math.Min(Math.Min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            (prev, curr) = (curr, prev);
+        }
+        return prev[m];
+    }
 }

@@ -20,6 +20,16 @@ public class VocabularyController : ApiControllerBase
     public async Task<ActionResult<List<LanguageDto>>> GetLanguages()
         => Ok(await _vocab.GetLanguagesAsync());
 
+    [HttpGet("dictionary")]
+    public async Task<ActionResult<List<DictionaryEntryDto>>> SearchDictionary(
+        [FromQuery] string q = "",
+        [FromQuery] string? language = null,
+        [FromQuery] int limit = 30)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        return Ok(await _vocab.SearchDictionaryAsync(userId, q, language, limit));
+    }
+
     [HttpGet("decks")]
     public async Task<ActionResult<List<VocabularyDeckSummaryDto>>> GetDecks(
         [FromQuery] string? language = null,

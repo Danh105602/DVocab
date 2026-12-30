@@ -544,6 +544,35 @@ export interface AiProviderStatusDto {
   activeServerProvider: string;
 }
 
+export interface DictionaryEntryDto {
+  id: string;
+  deckId: string;
+  deckTitle: string;
+  languageCode: LanguageCode;
+  word: string;
+  secondaryScript?: string | null;
+  phonetic: string;
+  partOfSpeech: string;
+  levelTag: string;
+  meaningVi: string;
+  hanVietOrRoot?: string | null;
+  examples: VocabExampleDto[];
+  meta: LanguageMetaDto;
+  masteryState: string;
+}
+
+export interface GradeTranslationResponse {
+  score: number;
+  verdict: string;
+  feedbackVi: string;
+  grammarTipVi: string;
+  naturalVersion: string;
+  matchedTokens: string[];
+  missingTokens: string[];
+  xpAwarded: number;
+  streak?: StreakSummaryDto | null;
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }

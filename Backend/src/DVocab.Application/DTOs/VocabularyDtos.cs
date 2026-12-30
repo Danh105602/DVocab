@@ -142,3 +142,19 @@ public record CreateDeckRequest(
     List<string>? Tags,
     string? CoverColor,
     List<CreateVocabularyItemRequest>? Items);
+
+public record DictionaryEntryDto(
+    Guid Id,
+    Guid DeckId,
+    string DeckTitle,
+    string LanguageCode,
+    string Word,
+    string? SecondaryScript,
+    string Phonetic,
+    string PartOfSpeech,
+    string LevelTag,
+    string MeaningVi,
+    string? HanVietOrRoot,
+    List<VocabExampleDto> Examples,
+    LanguageMetaDto Meta,
+    WordMasteryState MasteryState);

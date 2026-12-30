@@ -43,6 +43,13 @@ public class AiStudioController : ApiControllerBase
         return Ok(await _studio.GradeEssayAsync(userId, request));
     }
 
+    [HttpPost("grade-translation")]
+    public async Task<ActionResult<GradeTranslationResponse>> GradeTranslation([FromBody] GradeTranslationRequest request)
+    {
+        var userId = await ResolveUserIdAsync(_auth);
+        return Ok(await _studio.GradeTranslationAsync(userId, request));
+    }
+
     [HttpPost("extract-vocab")]
     public async Task<ActionResult<SmartVocabExtractResponse>> ExtractVocab([FromBody] SmartVocabExtractRequest request)
     {
