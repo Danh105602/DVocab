@@ -417,7 +417,7 @@ export default function AuthGateScreen({
                         required
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="vd: minhanh2026"
+                        placeholder="vd: HoangVy2101"
                         className="w-full px-3 py-2.5 rounded-xl bg-[#14151a] border border-[#2f323c] focus:border-[#5b8def] text-white text-sm outline-none"
                       />
                     </div>
@@ -426,7 +426,7 @@ export default function AuthGateScreen({
                       <input
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="vd: Minh Anh"
+                        placeholder="vd: Hoàng Vy"
                         className="w-full px-3 py-2.5 rounded-xl bg-[#14151a] border border-[#2f323c] focus:border-[#5b8def] text-white text-sm outline-none"
                       />
                     </div>
