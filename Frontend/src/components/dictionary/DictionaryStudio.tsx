@@ -37,12 +37,14 @@ export default function DictionaryStudio() {
   const [entries, setEntries] = useState<DictionaryEntryDto[]>([]);
   const [selected, setSelected] = useState<DictionaryEntryDto | null>(null);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoading(true);
+      setSearchError(null);
       try {
         const res = await api.searchDictionary(query, lang, 36);
         if (!active) return;
@@ -50,6 +52,10 @@ export default function DictionaryStudio() {
         setSelected((prev) =>
           prev && res.some((r) => r.id === prev.id) ? prev : res[0] || null
         );
+      } catch (e) {
+        if (!active) return;
+        setSearchError(e instanceof Error ? e.message : "Không thể tra cứu từ điển lúc này.");
+        setEntries([]);
       } finally {
         if (active) setLoading(false);
       }
@@ -153,7 +159,9 @@ export default function DictionaryStudio() {
             )}
           </div>
 
-          {entries.length === 0 && !loading ? (
+          {searchError ? (
+            <div className="p-6 text-center text-xs text-rose-300">{searchError}</div>
+          ) : entries.length === 0 && !loading ? (
             <div className="p-8 text-center text-xs text-zinc-400">
               Không tìm thấy từ khớp với &quot;{query}&quot;. Hãy thử từ khóa ngắn hơn hoặc chọn &quot;Tất cả 4 ngôn ngữ&quot;.
             </div>

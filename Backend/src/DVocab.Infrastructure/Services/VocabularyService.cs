@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using DVocab.Application.DTOs;
 using DVocab.Application.Interfaces;
@@ -365,6 +366,54 @@ public class VocabularyService : IVocabularyService
         return true;
     }
 
+    private sealed record DictIndexRow(
+        Guid Id,
+        Guid DeckId,
+        string LanguageCode,
+        string DeckTitle,
+        string Word,
+        string Phonetic,
+        string MeaningVi,
+        int OrderIndex);
+
+    private static volatile List<DictIndexRow>? _dictIndexCache;
+    private static readonly SemaphoreSlim DictIndexLock = new(1, 1);
+
+    private async Task<List<DictIndexRow>> GetDictionaryIndexAsync()
+    {
+        var cached = _dictIndexCache;
+        if (cached is { Count: > 0 }) return cached;
+
+        await DictIndexLock.WaitAsync();
+        try
+        {
+            if (_dictIndexCache is { Count: > 0 }) return _dictIndexCache;
+
+            var officialDecks = await _db.VocabularyDecks.AsNoTracking()
+                .Where(d => d.Visibility == DeckVisibility.Official)
+                .Select(d => new { d.Id, d.Title, d.LanguageCode })
+                .ToDictionaryAsync(d => d.Id, d => (d.Title, d.LanguageCode));
+
+            var rawRows = await _db.VocabularyItems.AsNoTracking()
+                .Where(i => officialDecks.Keys.Contains(i.DeckId))
+                .Select(i => new { i.Id, i.DeckId, i.Word, i.Phonetic, i.MeaningVi, i.OrderIndex })
+                .ToListAsync();
+
+            var built = new List<DictIndexRow>(rawRows.Count);
+            foreach (var r in rawRows)
+            {
+                if (!officialDecks.TryGetValue(r.DeckId, out var dInfo)) continue;
+                built.Add(new DictIndexRow(r.Id, r.DeckId, dInfo.LanguageCode, dInfo.Title, r.Word, r.Phonetic ?? "", r.MeaningVi ?? "", r.OrderIndex));
+            }
+            _dictIndexCache = built;
+            return built;
+        }
+        finally
+        {
+            DictIndexLock.Release();
+        }
+    }
+
     public async Task<List<DictionaryEntryDto>> SearchDictionaryAsync(
         Guid userId,
         string query,
@@ -377,90 +426,79 @@ public class VocabularyService : IVocabularyService
             ? null
             : languageCode.Trim().ToLowerInvariant();
 
-        var deckQuery = _db.VocabularyDecks.AsNoTracking()
-            .Where(d => d.Visibility == DeckVisibility.Official || d.AuthorId == userId);
-        if (lang is not null)
-            deckQuery = deckQuery.Where(d => d.LanguageCode == lang);
+        var index = await GetDictionaryIndexAsync();
+        IEnumerable<DictIndexRow> pool = lang is null
+            ? index
+            : index.Where(r => r.LanguageCode == lang);
 
-        var deckMap = await deckQuery
-            .Select(d => new { d.Id, d.Title, d.LanguageCode })
-            .ToDictionaryAsync(d => d.Id, d => (d.Title, d.LanguageCode));
-
-        if (deckMap.Count == 0) return new List<DictionaryEntryDto>();
-        var allowedDeckIds = deckMap.Keys.ToList();
-
-        List<VocabularyItem> matched = new();
-
+        List<DictIndexRow> picked;
         if (string.IsNullOrWhiteSpace(clean))
         {
-            // Curated starter showcase words when query is empty
-            matched = await _db.VocabularyItems.AsNoTracking()
-                .Where(i => allowedDeckIds.Contains(i.DeckId) && i.OrderIndex < 8)
-                .OrderBy(i => i.OrderIndex)
+            // Showcase balanced starter entries across languages
+            picked = pool
+                .Where(r => r.OrderIndex < 12)
+                .OrderBy(r => r.OrderIndex)
                 .Take(take)
-                .ToListAsync();
+                .ToList();
         }
         else
         {
-            // Tier 1: Exact match on Word (fastest & highest relevance)
-            var exact = await _db.VocabularyItems.AsNoTracking()
-                .Where(i => allowedDeckIds.Contains(i.DeckId) && i.Word == clean)
-                .Take(10)
-                .ToListAsync();
-            matched.AddRange(exact);
+            var exact = new List<DictIndexRow>();
+            var prefix = new List<DictIndexRow>();
+            var wordContains = new List<DictIndexRow>();
+            var viOrPhonetic = new List<DictIndexRow>();
 
-            // Tier 2: Prefix match on Word
-            if (matched.Count < take)
+            foreach (var row in pool)
             {
-                var seenIds = matched.Select(m => m.Id).ToHashSet();
-                var prefix = await _db.VocabularyItems.AsNoTracking()
-                    .Where(i => allowedDeckIds.Contains(i.DeckId) && i.Word.StartsWith(clean))
-                    .OrderBy(i => i.Word.Length)
-                    .Take(take)
-                    .ToListAsync();
-                foreach (var p in prefix)
+                if (string.Equals(row.Word, clean, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (seenIds.Add(p.Id)) matched.Add(p);
-                    if (matched.Count >= take) break;
+                    exact.Add(row);
+                }
+                else if (row.Word.StartsWith(clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (prefix.Count < take * 2) prefix.Add(row);
+                }
+                else if (row.Word.Contains(clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (wordContains.Count < take * 2) wordContains.Add(row);
+                }
+                else if (row.MeaningVi.Contains(clean, StringComparison.OrdinalIgnoreCase) ||
+                         row.Phonetic.Contains(clean, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (viOrPhonetic.Count < take * 2) viOrPhonetic.Add(row);
                 }
             }
 
-            // Tier 3: Substring match on MeaningVi / Phonetic / Word
-            if (matched.Count < take)
-            {
-                var seenIds = matched.Select(m => m.Id).ToHashSet();
-                var remain = take - matched.Count;
-                var contains = await _db.VocabularyItems.AsNoTracking()
-                    .Where(i => allowedDeckIds.Contains(i.DeckId) &&
-                        (i.MeaningVi.Contains(clean) || i.Phonetic.Contains(clean) || i.Word.Contains(clean)))
-                    .OrderBy(i => i.Word.Length)
-                    .Take(remain + 10)
-                    .ToListAsync();
-                foreach (var c in contains)
-                {
-                    if (seenIds.Add(c.Id)) matched.Add(c);
-                    if (matched.Count >= take) break;
-                }
-            }
+            picked = exact
+                .Concat(prefix.OrderBy(r => r.Word.Length))
+                .Concat(wordContains.OrderBy(r => r.Word.Length))
+                .Concat(viOrPhonetic.OrderBy(r => r.Word.Length))
+                .Take(take)
+                .ToList();
         }
 
-        var itemIds = matched.Select(m => m.Id).ToList();
-        var progressMap = itemIds.Count > 0
-            ? await _db.UserWordProgresses.AsNoTracking()
-                .Where(p => p.UserId == userId && itemIds.Contains(p.VocabularyItemId))
-                .ToDictionaryAsync(p => p.VocabularyItemId, p => p.MasteryState)
-            : new Dictionary<Guid, WordMasteryState>();
+        if (picked.Count == 0) return new List<DictionaryEntryDto>();
 
-        return matched.Select(item =>
+        var pickedIds = picked.Select(p => p.Id).ToList();
+        var itemMap = await _db.VocabularyItems.AsNoTracking()
+            .Where(i => pickedIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id);
+
+        var progressMap = await _db.UserWordProgresses.AsNoTracking()
+            .Where(p => p.UserId == userId && pickedIds.Contains(p.VocabularyItemId))
+            .ToDictionaryAsync(p => p.VocabularyItemId, p => p.MasteryState);
+
+        var result = new List<DictionaryEntryDto>(picked.Count);
+        foreach (var row in picked)
         {
-            var info = deckMap.GetValueOrDefault(item.DeckId, ("DVocab", lang ?? "en"));
+            if (!itemMap.TryGetValue(row.Id, out var item)) continue;
             var examples = SafeDeserialize<List<VocabExampleDto>>(item.ExamplesJson) ?? new List<VocabExampleDto>();
             var meta = SafeDeserialize<LanguageMetaDto>(item.LanguageMetaJson) ?? new LanguageMetaDto();
-            return new DictionaryEntryDto(
+            result.Add(new DictionaryEntryDto(
                 item.Id,
                 item.DeckId,
-                info.Item1,
-                info.Item2,
+                row.DeckTitle,
+                row.LanguageCode,
                 item.Word,
                 item.SecondaryScript,
                 item.Phonetic,
@@ -470,8 +508,9 @@ public class VocabularyService : IVocabularyService
                 item.HanVietOrRoot,
                 examples,
                 meta,
-                progressMap.GetValueOrDefault(item.Id, WordMasteryState.New));
-        }).ToList();
+                progressMap.GetValueOrDefault(item.Id, WordMasteryState.New)));
+        }
+        return result;
     }
 
     public static VocabularyItemDto MapItem(VocabularyItem item, UserWordProgress? progress)
