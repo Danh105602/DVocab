@@ -5,7 +5,7 @@ export const LANGUAGE_ORDER: LanguageCode[] = ["en", "zh", "ko", "de"];
 
 export const LEVEL_TIERS: Record<LanguageCode, string[]> = {
   en: ["A1", "A2", "B1", "B2", "C1", "C2", "IELTS Core", "IELTS Colloc", "TOEIC", "Giao tiếp", "Phrasal"],
-  zh: ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "Lượng từ", "Giao tiếp", "Thành ngữ"],
+  zh: ["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9", "Lượng từ", "Giao tiếp", "Thành ngữ"],
   ko: ["TOPIK 1", "TOPIK 2", "TOPIK 3", "TOPIK 4", "TOPIK 5", "TOPIK 6", "K-Drama", "Thành ngữ"],
   de: ["A1", "A2", "B1", "B2", "C1", "C2", "Giao tiếp", "Động từ tách"],
 };

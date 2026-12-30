@@ -34,7 +34,7 @@ public static class VocabularyTopicCatalog
         if (t.Contains("B1") || t.Contains("HSK 3") || t.Contains("TOPIK 3")) return 3;
         if (t.Contains("B2") || t.Contains("HSK 4") || t.Contains("TOPIK 4")) return 4;
         if (t.Contains("C1") || t.Contains("HSK 5") || t.Contains("TOPIK 5")) return 5;
-        if (t.Contains("C2") || t.Contains("HSK 6") || t.Contains("TOPIK 6")) return 6;
+        if (t.Contains("C2") || t.Contains("HSK 6") || t.Contains("HSK 7") || t.Contains("TOPIK 6")) return 6;
         return 1;
     }
 

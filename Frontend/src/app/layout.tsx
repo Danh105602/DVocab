@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://dvocab.vercel.app"),
   title: "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
   description:
-    "Nền tảng học tiếng Anh, Trung, Hàn, Đức với 36 bộ từ vựng chuẩn CEFR · IELTS · TOEIC · HSK · TOPIK · Goethe phân theo chủ đề rõ ràng, 9 chế độ học, cách viết chữ Hán từng nét, SRS, Thi thử, AI Gia sư, Nhóm học và Chuỗi Streak.",
+    "Nền tảng học tiếng Anh, Trung, Hàn, Đức với 37 bộ từ vựng (50.000+ từ không trùng lặp) chuẩn CEFR · IELTS · TOEIC · HSK 1–9 · TOPIK · Goethe phân theo chủ đề rõ ràng, 9 chế độ học, cách viết chữ Hán từng nét, SRS, Thi thử, AI Gia sư, Nhóm học và Chuỗi Streak.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "DVocab — Học 4 Ngoại Ngữ Anh · Trung · Hàn · Đức",
     description:
-      "21.500+ từ vựng chuẩn 36 bộ chuyên đề & cấp độ, 72 bài đọc hiểu, 72 bộ đề thi quốc tế (IELTS · HSK · TOPIK · Goethe), AI Gia sư & Học nhóm.",
+      "50.000+ từ vựng chuẩn 37 bộ chuyên đề & cấp độ không trùng lặp, 72 bài đọc hiểu, 72 bộ đề thi quốc tế (IELTS · HSK · TOPIK · Goethe), AI Gia sư & Học nhóm.",
     url: "https://dvocab.vercel.app",
     siteName: "DVocab",
     locale: "vi_VN",

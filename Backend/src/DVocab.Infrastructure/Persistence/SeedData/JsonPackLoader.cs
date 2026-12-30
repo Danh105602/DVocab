@@ -8,7 +8,7 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v4-gvocab";
+    private const string PackVersionTag = "v5-50k";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -117,10 +117,10 @@ public static class JsonPackLoader
                         db.Entry(targetDeck).State = EntityState.Modified;
                     }
 
-                    // Already populated with latest v4-gvocab pack -> skip for instant restarts!
+                    // Already populated with latest v5-50k pack -> skip for instant restarts!
                     if (hasCurrentPackVersion && currentCount >= pd.Items.Count) continue;
 
-                    // Load existing items for this deck so we can refresh v1 items in-place without breaking SRS links
+                    // Load existing items for this deck so we can refresh items in-place without breaking SRS links
                     var existingByWord = new Dictionary<string, VocabularyItem>(StringComparer.OrdinalIgnoreCase);
                     var existingItems = await db.VocabularyItems
                         .Where(i => i.DeckId == targetDeck.Id)
@@ -132,8 +132,13 @@ public static class JsonPackLoader
                         if (!existingByWord.ContainsKey(k)) existingByWord[k] = exItem;
                     }
 
+                    // Track canonical words belonging to this v5 deck so obsolete cross-deck duplicates are pruned safely
+                    var validPackWords = new HashSet<string>(
+                        pd.Items.Select(x => x.Word.Trim()).Where(w => w.Length > 0),
+                        StringComparer.OrdinalIgnoreCase);
+
                     var orderIdx = existingItems.Count;
-                    var insertBatch = new List<VocabularyItem>(1000);
+                    var insertBatch = new List<VocabularyItem>(600);
                     var updatedCount = 0;
 
                     foreach (var item in pd.Items)
@@ -147,7 +152,7 @@ public static class JsonPackLoader
 
                         if (existingByWord.TryGetValue(wordClean, out var existing))
                         {
-                            // Refresh all pack items in-place with v3 verified meanings, examples & exact topicId
+                            // Refresh pack items in-place with v5 verified meanings, examples & exact topicId
                             existing.Phonetic = !string.IsNullOrWhiteSpace(phonetic) ? phonetic : existing.Phonetic;
                             existing.PartOfSpeech = !string.IsNullOrWhiteSpace(item.PartOfSpeech) ? item.PartOfSpeech : existing.PartOfSpeech;
                             existing.MeaningVi = item.MeaningVi ?? wordClean;
@@ -161,7 +166,7 @@ public static class JsonPackLoader
                             db.Entry(existing).State = EntityState.Modified;
                             updatedCount++;
 
-                            if (updatedCount % 400 == 0)
+                            if (updatedCount % 500 == 0)
                             {
                                 await db.SaveChangesAsync();
                             }
@@ -188,7 +193,7 @@ public static class JsonPackLoader
                         existingByWord[wordClean] = newItem;
                         insertBatch.Add(newItem);
 
-                        if (insertBatch.Count >= 1000)
+                        if (insertBatch.Count >= 600)
                         {
                             db.VocabularyItems.AddRange(insertBatch);
                             await db.SaveChangesAsync();
@@ -199,6 +204,30 @@ public static class JsonPackLoader
                     if (insertBatch.Count > 0)
                     {
                         db.VocabularyItems.AddRange(insertBatch);
+                        await db.SaveChangesAsync();
+                        insertBatch.Clear();
+                    }
+
+                    // Safely prune any legacy duplicate items from this deck that are no longer in v5 and have no SRS progress
+                    if (existingItems.Count > 0)
+                    {
+                        var candidatesToRemove = existingItems
+                            .Where(x => !validPackWords.Contains(x.Word.Trim()))
+                            .ToList();
+                        if (candidatesToRemove.Count > 0)
+                        {
+                            var candIds = candidatesToRemove.Select(x => x.Id).ToList();
+                            var protectedIds = await db.UserWordProgresses
+                                .AsNoTracking()
+                                .Where(p => candIds.Contains(p.VocabularyItemId))
+                                .Select(p => p.VocabularyItemId)
+                                .ToHashSetAsync();
+                            var removable = candidatesToRemove.Where(x => !protectedIds.Contains(x.Id)).ToList();
+                            if (removable.Count > 0)
+                            {
+                                db.VocabularyItems.RemoveRange(removable);
+                            }
+                        }
                     }
 
                     // Mark deck as upgraded to v2-vi
