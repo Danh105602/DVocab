@@ -48,8 +48,7 @@ public static class VocabularyTopicCatalog
         if (Cache.TryGetValue(cacheKey, out var cached))
             return cached;
 
-        var tier = ResolveTier(levelTag);
-        var specs = GetSpecsForTier(tier);
+        var specs = GetSpecsForDeck(levelTag);
         var buckets = new Dictionary<string, List<(Guid Id, string Word)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var s in specs)
             buckets[s.Slug] = new List<(Guid, string)>();
@@ -210,6 +209,88 @@ public static class VocabularyTopicCatalog
         }
         sb.Append(' ');
         return sb.ToString();
+    }
+
+    private static List<TopicSpec> GetSpecsForDeck(string? levelTag)
+    {
+        var key = (levelTag ?? "").Trim().ToLowerInvariant();
+        if (key == "ielts core")
+            return new List<TopicSpec>
+            {
+                new("ielts-env", "Môi trường, Khí hậu & Phát triển bền vững", "IELTS Band 7+", Array.Empty<string>()),
+                new("ielts-edu", "Giáo dục, Sư phạm & Nghiên cứu học thuật", "IELTS Band 7+", Array.Empty<string>()),
+                new("ielts-tech", "Công nghệ số, AI & Đổi mới sáng tạo", "IELTS Band 7+", Array.Empty<string>()),
+                new("ielts-soc", "Y tế cộng đồng, Nhân khẩu & Xã hội", "IELTS Band 7+", Array.Empty<string>()),
+                new("ielts-econ", "Kinh tế vĩ mô, Thuế & Chính phủ", "IELTS Band 7+", Array.Empty<string>()),
+                new("ielts-acad", "Từ vựng Viết luận & Lập luận Học thuật", "Writing Task 2", Array.Empty<string>()),
+            };
+        if (key == "ielts colloc")
+            return new List<TopicSpec>
+            {
+                new("colloc-t1", "Writing Task 1 — Mô tả Biểu đồ & Số liệu", "Task 1", Array.Empty<string>()),
+                new("colloc-t2", "Writing Task 2 — Collocations Lập luận", "Task 2", Array.Empty<string>()),
+                new("colloc-spk", "Speaking — Thành ngữ & Diễn đạt tự nhiên", "Speaking", Array.Empty<string>()),
+            };
+        if (key == "toeic")
+            return new List<TopicSpec>
+            {
+                new("toeic-contract", "Hợp đồng, Đàm phán & Pháp lý doanh nghiệp", "TOEIC RL", Array.Empty<string>()),
+                new("toeic-finance", "Tài chính, Kế toán & Ngân sách", "TOEIC RL", Array.Empty<string>()),
+                new("toeic-hr", "Nhân sự, Tuyển dụng & Đánh giá", "TOEIC RL", Array.Empty<string>()),
+                new("toeic-ops", "Marketing, Logistics & Vận hành văn phòng", "TOEIC SW", Array.Empty<string>()),
+            };
+        if (key == "phrasal")
+            return new List<TopicSpec>
+            {
+                new("pv-daily", "Cụm động từ (Phrasal Verbs) giao tiếp hằng ngày", "Phổ biến", Array.Empty<string>()),
+                new("pv-work", "Cụm động từ công việc & học thuật", "Trọng tâm", Array.Empty<string>()),
+                new("pv-irreg", "Động từ bất quy tắc thiết yếu (V1–V2–V3)", "Bất quy tắc", Array.Empty<string>()),
+            };
+        if (key == "lượng từ")
+            return new List<TopicSpec>
+            {
+                new("zh-cl-common", "Lượng từ cho Người & Đồ vật thông dụng", "Phổ biến", Array.Empty<string>()),
+                new("zh-cl-food", "Lượng từ cho Ăn uống & Vật chứa đựng", "Giao tiếp", Array.Empty<string>()),
+                new("zh-cl-nature", "Lượng từ cho Động vật, Xe cộ & Thiên nhiên", "Phổ biến", Array.Empty<string>()),
+                new("zh-cl-events", "Lượng từ cho Sự việc, Số lần & Tập hợp", "HSK 2-4", Array.Empty<string>()),
+            };
+        if (key == "k-drama")
+            return new List<TopicSpec>
+            {
+                new("ko-comm-daily", "Giao tiếp đời sống & Công sở Hàn Quốc", "Phổ biến", Array.Empty<string>()),
+                new("ko-kdrama", "Cảm xúc & Lời thoại K-Drama kinh điển", "K-Drama", Array.Empty<string>()),
+                new("ko-comm-pat", "Cấu trúc ngữ pháp giao tiếp thông dụng", "TOPIK I-II", Array.Empty<string>()),
+            };
+        if (key == "thành ngữ")
+            return new List<TopicSpec>
+            {
+                new("zh-id-effort", "Thành ngữ Học tập & Nỗ lực (成语)", "HSK 4-6", Array.Empty<string>()),
+                new("zh-id-life", "Thành ngữ Đời sống & Trí tuệ (成语)", "HSK 4-6", Array.Empty<string>()),
+                new("ko-id-body", "Quán dụng ngữ Bộ phận cơ thể (관용어)", "TOPIK II", Array.Empty<string>()),
+                new("ko-id-proverb", "Tục ngữ Hàn Quốc thông dụng (속담)", "TOPIK II", Array.Empty<string>()),
+            };
+        if (key == "động từ tách")
+            return new List<TopicSpec>
+            {
+                new("de-sep-daily", "Động từ tách sinh hoạt hằng ngày (A1–A2)", "Goethe A1-A2", Array.Empty<string>()),
+                new("de-sep-work", "Động từ tách công việc & học tập (B1–B2)", "Goethe B1-B2", Array.Empty<string>()),
+                new("de-verb-prep", "Động từ đi kèm Giới từ + Cách (Akk/Dat)", "Ngữ pháp Đức", Array.Empty<string>()),
+            };
+        if (key == "giao tiếp")
+            return new List<TopicSpec>
+            {
+                new("comm-beg", "Cấu trúc giao tiếp Sơ cấp — Hằng ngày", "Sơ cấp", Array.Empty<string>()),
+                new("comm-int", "Cấu trúc giao tiếp Trung cấp — Quan điểm", "Trung cấp", Array.Empty<string>()),
+                new("comm-adv", "Cấu trúc giao tiếp Cao cấp — Công sở & Đàm phán", "Cao cấp", Array.Empty<string>()),
+                new("zh-comm-beg", "Cấu trúc giao tiếp Tiếng Trung — Sơ cấp", "Sơ cấp", Array.Empty<string>()),
+                new("zh-comm-int", "Cấu trúc giao tiếp Tiếng Trung — Trung cấp", "Trung cấp", Array.Empty<string>()),
+                new("zh-comm-adv", "Cấu trúc giao tiếp Tiếng Trung — Cao cấp", "Cao cấp", Array.Empty<string>()),
+                new("de-comm-beg", "Cấu trúc giao tiếp Tiếng Đức — Sơ cấp (A1–A2)", "Sơ cấp", Array.Empty<string>()),
+                new("de-comm-int", "Cấu trúc giao tiếp Tiếng Đức — Trung cấp (B1–B2)", "Trung cấp", Array.Empty<string>()),
+                new("de-comm-adv", "Cấu trúc giao tiếp Tiếng Đức — Cao cấp (C1–C2)", "Cao cấp", Array.Empty<string>()),
+            };
+
+        return GetSpecsForTier(ResolveTier(levelTag));
     }
 
     private static List<TopicSpec> GetSpecsForTier(int tier) => tier switch

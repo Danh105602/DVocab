@@ -1,0 +1,118 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import Sidebar from "@/components/layout/Sidebar";
+import TopHeader from "@/components/layout/TopHeader";
+import CreateDeckModal from "@/components/CreateDeckModal";
+import SmartImportModal from "@/components/SmartImportModal";
+import AuthModal from "@/components/AuthModal";
+import FloatingAiTutor from "@/components/FloatingAiTutor";
+import { useDVocab } from "@/context/DVocabContext";
+import { API_BASE } from "@/lib/api";
+import { isLanguageCode } from "@/lib/routes";
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const {
+    user,
+    setUser,
+    apiError,
+    oauthToast,
+    loadAll,
+    refreshProgress,
+    showCreateDeck,
+    setShowCreateDeck,
+    showSmartImport,
+    setShowSmartImport,
+    showAuth,
+    authNotice,
+    closeAuth,
+    navigateToDeck,
+  } = useDVocab();
+
+  const segments = pathname.split("/").filter(Boolean);
+  const urlLang = segments[0] === "vocabulary" && isLanguageCode(segments[1]) ? segments[1] : null;
+  const isAiChatPage = pathname === "/ai-chat" || pathname.startsWith("/ai-chat/");
+
+  return (
+    <div className="min-h-screen flex bg-[#141518] text-zinc-100">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 bg-study-grid flex flex-col">
+        <TopHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+
+        <main className="flex-1 px-4 sm:px-8 py-6 max-w-6xl w-full">
+          {oauthToast && (
+            <div className="mb-5 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-sm font-semibold">
+              {oauthToast}
+            </div>
+          )}
+
+          {apiError && (
+            <div className="mb-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-sm flex flex-wrap items-center justify-between gap-3">
+              <span>
+                ⚠️ {apiError} — Máy chủ API: <code>{API_BASE}</code>.
+              </span>
+              <button
+                type="button"
+                onClick={() => loadAll()}
+                className="px-3 py-1 rounded-lg bg-rose-500/30 hover:bg-rose-500/45 text-white text-xs font-bold cursor-pointer"
+              >
+                Thử kết nối lại
+              </button>
+            </div>
+          )}
+
+          {children}
+        </main>
+      </div>
+
+      {showCreateDeck && (
+        <CreateDeckModal onClose={() => setShowCreateDeck(false)} onCreated={loadAll} />
+      )}
+
+      {showSmartImport && (
+        <SmartImportModal
+          onClose={() => setShowSmartImport(false)}
+          onDeckCreated={(deckId) => {
+            loadAll();
+            navigateToDeck(deckId, null);
+          }}
+        />
+      )}
+
+      {showAuth && (
+        <AuthModal
+          currentUser={user}
+          initialNotice={authNotice}
+          onClose={closeAuth}
+          onAuthenticated={(u) => {
+            setUser(u);
+            refreshProgress();
+          }}
+          onLoggedOut={() => {
+            refreshProgress();
+          }}
+        />
+      )}
+
+      {!isAiChatPage && (
+        <FloatingAiTutor
+          activeLanguage={urlLang || user?.activeLanguageCode || "en"}
+          onOpenFullStudio={() => router.push("/ai-chat")}
+          onStreakUpdated={refreshProgress}
+        />
+      )}
+    </div>
+  );
+}

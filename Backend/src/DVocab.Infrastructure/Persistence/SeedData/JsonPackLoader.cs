@@ -8,7 +8,7 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v3-topics";
+    private const string PackVersionTag = "v4-gvocab";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -110,7 +110,14 @@ public static class JsonPackLoader
                     var hasCurrentPackVersion = (targetDeck.TagsCsv ?? string.Empty)
                         .Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase);
 
-                    // Already populated with latest v3-topics pack -> skip for instant restarts!
+                    // Sync clean GVocab category name on existing official decks
+                    if (!string.IsNullOrWhiteSpace(pd.Category) && !string.Equals(targetDeck.Category, pd.Category, StringComparison.Ordinal))
+                    {
+                        targetDeck.Category = pd.Category;
+                        db.Entry(targetDeck).State = EntityState.Modified;
+                    }
+
+                    // Already populated with latest v4-gvocab pack -> skip for instant restarts!
                     if (hasCurrentPackVersion && currentCount >= pd.Items.Count) continue;
 
                     // Load existing items for this deck so we can refresh v1 items in-place without breaking SRS links
