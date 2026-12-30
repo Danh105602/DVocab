@@ -290,7 +290,7 @@ export default function AuthGateScreen({
                     setTab("login");
                     setError(null);
                   }}
-                  className={`py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                     tab === "login"
                       ? "bg-[#3b66f5] text-white shadow"
                       : "text-zinc-400 hover:text-zinc-200"
@@ -305,7 +305,7 @@ export default function AuthGateScreen({
                     setError(null);
                     setSuccess(null);
                   }}
-                  className={`py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                     tab === "register"
                       ? "bg-[#3b66f5] text-white shadow"
                       : "text-zinc-400 hover:text-zinc-200"
