@@ -52,16 +52,9 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("quick-login")]
-    public async Task<ActionResult<AuthResponse>> QuickLogin([FromBody] QuickLoginRequest? request)
+    public IActionResult QuickLogin()
     {
-        try
-        {
-            return Ok(await _auth.QuickLoginAsync(request ?? new QuickLoginRequest("demo")));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return StatusCode(403, new { message = "Chức năng đăng nhập nhanh đã bị tắt. Vui lòng đăng ký tài khoản rồi đăng nhập để vào học." });
     }
 
     [HttpGet("me")]

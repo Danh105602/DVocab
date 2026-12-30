@@ -7,6 +7,7 @@ import TopHeader from "@/components/layout/TopHeader";
 import CreateDeckModal from "@/components/CreateDeckModal";
 import SmartImportModal from "@/components/SmartImportModal";
 import AuthModal from "@/components/AuthModal";
+import AuthGateScreen from "@/components/auth/AuthGateScreen";
 import FloatingAiTutor from "@/components/FloatingAiTutor";
 import { useDVocab } from "@/context/DVocabContext";
 import { API_BASE } from "@/lib/api";
@@ -23,6 +24,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     setUser,
     apiError,
     oauthToast,
+    loading,
     loadAll,
     refreshProgress,
     showCreateDeck,
@@ -34,6 +36,35 @@ export default function AppShell({ children }: { children: ReactNode }) {
     closeAuth,
     navigateToDeck,
   } = useDVocab();
+
+  const isAuthenticated = Boolean(user && !user.isGuestDemo);
+
+  // Brief clean loading screen while checking existing JWT session
+  if (loading && !user) {
+    return (
+      <div className="min-h-screen bg-[#141518] text-zinc-300 flex flex-col items-center justify-center gap-3">
+        <div className="w-11 h-11 rounded-xl bg-[#3b66f5] flex items-center justify-center font-extrabold text-white text-base shadow-lg">
+          DV
+        </div>
+        <div className="text-xs text-zinc-400">Đang kiểm tra phiên đăng nhập DVocab...</div>
+      </div>
+    );
+  }
+
+  // Mandatory Auth Gate: must register & log in before accessing any learning page!
+  if (!isAuthenticated) {
+    return (
+      <AuthGateScreen
+        initialNotice={authNotice}
+        apiError={apiError}
+        onRetryConnection={() => loadAll()}
+        onAuthenticated={(u) => {
+          setUser(u);
+          refreshProgress();
+        }}
+      />
+    );
+  }
 
   const segments = pathname.split("/").filter(Boolean);
   const urlLang = segments[0] === "vocabulary" && isLanguageCode(segments[1]) ? segments[1] : null;
@@ -101,6 +132,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             refreshProgress();
           }}
           onLoggedOut={() => {
+            setUser(null);
             refreshProgress();
           }}
         />

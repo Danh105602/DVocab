@@ -35,8 +35,10 @@ public class AuthService : IAuthService
         if (!email.Contains('@') || !email.Contains('.'))
             throw new InvalidOperationException("Địa chỉ email không hợp lệ.");
 
-        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
-            throw new InvalidOperationException("Mật khẩu phải có ít nhất 6 ký tự.");
+        var hasLetter = Regex.IsMatch(request.Password ?? string.Empty, "[A-Za-z]");
+        var hasDigit = Regex.IsMatch(request.Password ?? string.Empty, "[0-9]");
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6 || !hasLetter || !hasDigit)
+            throw new InvalidOperationException("Mật khẩu phải từ 6 ký tự trở lên và bắt buộc chứa cả chữ cái lẫn chữ số (VD: dvocab123).");
 
         if (await _db.Users.AnyAsync(u => u.Username == username))
             throw new InvalidOperationException("Tên đăng nhập này đã được sử dụng.");
@@ -216,8 +218,10 @@ public class AuthService : IAuthService
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
-            throw new InvalidOperationException("Mật khẩu mới phải có ít nhất 6 ký tự.");
+        var hasLetter = Regex.IsMatch(request.NewPassword ?? string.Empty, "[A-Za-z]");
+        var hasDigit = Regex.IsMatch(request.NewPassword ?? string.Empty, "[0-9]");
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6 || !hasLetter || !hasDigit)
+            throw new InvalidOperationException("Mật khẩu mới phải từ 6 ký tự trở lên và bắt buộc chứa cả chữ cái lẫn chữ số (VD: dvocab123).");
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("Không tìm thấy người dùng.");

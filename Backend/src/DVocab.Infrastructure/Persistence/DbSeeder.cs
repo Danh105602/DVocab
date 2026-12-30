@@ -132,6 +132,39 @@ public static class DbSeeder
             peer3 = await db.Users.FirstOrDefaultAsync(u => u.Username == "duc_berlin") ?? demoUser;
         }
 
+        // 2b. Ensure dedicated Admin account (username: "admin", password: "123") always exists
+        var adminUser = await db.Users.FirstOrDefaultAsync(u => u.Username == "admin");
+        if (adminUser is null)
+        {
+            adminUser = new User
+            {
+                Username = "admin",
+                Email = "admin@dvocab.vn",
+                DisplayName = "Admin DVocab",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("123"),
+                AuthProvider = "local",
+                EmailVerified = true,
+                AvatarColor = "#3b66f5",
+                ActiveLanguageCode = "en",
+                TotalXp = 5000,
+                Level = 10,
+                CurrentStreak = 30,
+                LongestStreak = 30,
+                StreakFreezes = 5,
+                Gems = 9999,
+                DailyGoalXp = 50,
+                LastStudyDateUtc = DateTime.UtcNow
+            };
+            db.Users.Add(adminUser);
+            await db.SaveChangesAsync();
+        }
+        else if (string.IsNullOrWhiteSpace(adminUser.PasswordHash) || !BCrypt.Net.BCrypt.Verify("123", adminUser.PasswordHash))
+        {
+            adminUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword("123");
+            adminUser.AuthProvider = "local";
+            await db.SaveChangesAsync();
+        }
+
         // 3. Seed or Upgrade all 24 Official Level-Based Decks (6 levels x 4 languages = 240 rich words!)
         var canonicalDecks = new List<VocabularyDeck>();
         canonicalDecks.AddRange(EnglishCatalog.BuildDecks());

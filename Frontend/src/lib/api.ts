@@ -132,15 +132,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ emailOrUsername, password }),
     }),
-  quickLogin: (payload: {
-    presetUsername?: string;
-    displayName?: string;
-    activeLanguageCode?: string;
-  }) =>
-    request<{ token: string; user: UserProfileDto }>("/api/auth/quick-login", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
   register: (payload: {
     username: string;
     email: string;
