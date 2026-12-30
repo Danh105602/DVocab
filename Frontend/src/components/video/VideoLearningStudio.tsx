@@ -278,7 +278,7 @@ export default function VideoLearningStudio() {
       <div className="rounded-2xl bg-[#1a1c22] border border-[#2f3340] overflow-hidden shadow-xl">
         {/* Visual Synchronized Cinema Player */}
         <div
-          className="relative p-6 sm:p-8 border-b border-[#2a2d38]"
+          className="video-cinema-stage relative p-6 sm:p-8 border-b border-[#2a2d38]"
           style={{
             background: `radial-gradient(circle at 20% 20%, ${lesson.accentColor}26, #14161c 70%)`,
           }}
