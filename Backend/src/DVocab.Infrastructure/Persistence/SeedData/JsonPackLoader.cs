@@ -8,7 +8,7 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v6-50k-r2";
+    private const string PackVersionTag = "v7-50k";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -110,10 +110,16 @@ public static class JsonPackLoader
                     var hasCurrentPackVersion = (targetDeck.TagsCsv ?? string.Empty)
                         .Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase);
 
-                    // Sync clean GVocab category name on existing official decks
+                    // Sync clean GVocab category, title & description on existing official decks
                     if (!string.IsNullOrWhiteSpace(pd.Category) && !string.Equals(targetDeck.Category, pd.Category, StringComparison.Ordinal))
                     {
                         targetDeck.Category = pd.Category;
+                        db.Entry(targetDeck).State = EntityState.Modified;
+                    }
+                    if (!string.IsNullOrWhiteSpace(pd.Title) && !string.Equals(targetDeck.Title, pd.Title, StringComparison.Ordinal))
+                    {
+                        targetDeck.Title = pd.Title;
+                        targetDeck.Description = pd.Description ?? targetDeck.Description;
                         db.Entry(targetDeck).State = EntityState.Modified;
                     }
 
