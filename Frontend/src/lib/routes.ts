@@ -11,6 +11,7 @@ export const LEVEL_TIERS: Record<LanguageCode, string[]> = {
 };
 
 export const ROUTE_LABELS: Record<string, string> = {
+  "/alphabet": "Bảng chữ cái Nhập môn",
   "/overview": "Tổng quan",
   "/vocabulary": "Bộ từ vựng",
   "/roadmap": "Học theo lộ trình",

@@ -24,6 +24,7 @@ import {
   Film,
   Languages,
   BookA,
+  CaseSensitive,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useDVocab } from "@/context/DVocabContext";
@@ -53,6 +54,7 @@ export default function Sidebar({
   const { user, srsDashboard, mistakeCount, avatarFrameClass, openAuth } = useDVocab();
 
   const primaryNav: NavItem[] = [
+    { href: "/alphabet", label: "Bảng chữ cái", icon: CaseSensitive },
     { href: "/overview", label: "Tổng quan", icon: LayoutGrid },
     { href: "/vocabulary", label: "Bộ từ vựng", icon: BookCopy, matchAlso: ["/"] },
     { href: "/roadmap", label: "Học theo lộ trình", icon: Route, badge: srsDashboard?.dueNowCount },
