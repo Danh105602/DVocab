@@ -371,47 +371,328 @@ public class VocabularyService : IVocabularyService
         Guid DeckId,
         string LanguageCode,
         string DeckTitle,
+        string LevelTag,
+        int LevelRank,
         string Word,
-        string Phonetic,
-        string MeaningVi,
+        string WordLower,
+        string WordBare,
+        string WordFolded,
+        string SecondaryLower,
+        string PhoneticLower,
+        string PhoneticFolded,
+        string PhoneticCompact,
+        string MeaningLower,
+        string MeaningFolded,
+        string[] GlossesLower,
+        string[] GlossesFolded,
+        string HanVietFolded,
         int OrderIndex);
 
     private static volatile List<DictIndexRow>? _dictIndexCache;
+    private static DateTime _dictIndexBuiltUtc = DateTime.MinValue;
     private static readonly SemaphoreSlim DictIndexLock = new(1, 1);
+
+    public static void ClearDictionaryCache()
+    {
+        _dictIndexCache = null;
+        _dictIndexBuiltUtc = DateTime.MinValue;
+    }
+
+    private static string FoldText(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+        var s = input.Trim().ToLowerInvariant()
+            .Replace("đ", "d")
+            .Replace("ß", "ss")
+            .Replace("æ", "ae")
+            .Replace("œ", "oe")
+            .Replace("ø", "o");
+
+        var decomposed = s.Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(decomposed.Length);
+        var prevSpace = false;
+        foreach (var ch in decomposed)
+        {
+            var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!prevSpace)
+                {
+                    sb.Append(' ');
+                    prevSpace = true;
+                }
+            }
+            else
+            {
+                sb.Append(ch);
+                prevSpace = false;
+            }
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string CompactPhonetic(string folded)
+    {
+        if (string.IsNullOrEmpty(folded)) return string.Empty;
+        var sb = new System.Text.StringBuilder(folded.Length);
+        foreach (var ch in folded)
+        {
+            if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+        }
+        return sb.ToString();
+    }
+
+    private static string StripHeadwordDecorations(string word, string lang)
+    {
+        var w = (word ?? string.Empty).Trim();
+        if (lang == "de")
+        {
+            // Strip German articles (der/die/das/ein/eine) and plural suffixes like "die Adresse,-en"
+            var commaIdx = w.IndexOf(',');
+            if (commaIdx > 1) w = w[..commaIdx].Trim();
+            foreach (var art in new[] { "der/die ", "der ", "die ", "das ", "ein ", "eine " })
+            {
+                if (w.StartsWith(art, StringComparison.OrdinalIgnoreCase) && w.Length > art.Length)
+                {
+                    w = w[art.Length..].Trim();
+                    break;
+                }
+            }
+        }
+        var parenIdx = w.IndexOf('(');
+        if (parenIdx > 1) w = w[..parenIdx].Trim();
+        return w.ToLowerInvariant();
+    }
+
+    private static string[] ExtractGlosses(string? meaningVi, bool fold)
+    {
+        if (string.IsNullOrWhiteSpace(meaningVi)) return Array.Empty<string>();
+        var parts = meaningVi.Split(new[] { ';', ',', '/', '|', '·' }, StringSplitOptions.RemoveEmptyEntries);
+        var list = new List<string>(parts.Length);
+        foreach (var raw in parts)
+        {
+            var p = raw.Trim();
+            // Strip leading parenthetical dictionary labels like "(Anh)", "(từ lóng)", "(dùng sau động từ)"
+            while (p.StartsWith('('))
+            {
+                var close = p.IndexOf(')');
+                if (close < 0) break;
+                p = p[(close + 1)..].Trim();
+            }
+            var trailingParen = p.IndexOf('(');
+            if (trailingParen > 1) p = p[..trailingParen].Trim();
+            var norm = fold ? FoldText(p) : p.ToLowerInvariant();
+            if (norm.Length > 0 && !list.Contains(norm))
+                list.Add(norm);
+        }
+        return list.ToArray();
+    }
+
+    private static int ComputeLevelRank(string? levelTag)
+    {
+        var t = (levelTag ?? string.Empty).Trim().ToUpperInvariant();
+        if (t is "A1" or "HSK 1" or "TOPIK 1") return 1;
+        if (t is "A2" or "HSK 2" or "TOPIK 2") return 2;
+        if (t is "B1" or "HSK 3" or "TOPIK 3") return 3;
+        if (t is "B2" or "HSK 4" or "TOPIK 4" or "TOEIC" or "IELTS" or "K-DRAMA" or "PHRASAL") return 4;
+        if (t is "C1" or "HSK 5" or "TOPIK 5") return 5;
+        if (t is "C2" or "HSK 6" or "TOPIK 6") return 6;
+        return 7;
+    }
+
+    private static bool ContainsWholeToken(string haystack, string needle)
+    {
+        if (string.IsNullOrEmpty(haystack) || string.IsNullOrEmpty(needle)) return false;
+        var idx = haystack.IndexOf(needle, StringComparison.Ordinal);
+        while (idx >= 0)
+        {
+            var leftOk = idx == 0 || !char.IsLetterOrDigit(haystack[idx - 1]);
+            var rightIdx = idx + needle.Length;
+            var rightOk = rightIdx >= haystack.Length || !char.IsLetterOrDigit(haystack[rightIdx]);
+            if (leftOk && rightOk) return true;
+            idx = haystack.IndexOf(needle, idx + 1, StringComparison.Ordinal);
+        }
+        return false;
+    }
 
     private async Task<List<DictIndexRow>> GetDictionaryIndexAsync()
     {
         var cached = _dictIndexCache;
-        if (cached is { Count: > 0 }) return cached;
+        // If cache already has full dataset (or was just refreshed < 10s ago while startup seeding runs), reuse immediately
+        if (cached is { Count: >= 10000 }) return cached;
+        if (cached is { Count: > 0 } && (DateTime.UtcNow - _dictIndexBuiltUtc).TotalSeconds < 10) return cached;
 
         await DictIndexLock.WaitAsync();
         try
         {
-            if (_dictIndexCache is { Count: > 0 }) return _dictIndexCache;
+            if (_dictIndexCache is { Count: >= 10000 }) return _dictIndexCache;
+            if (_dictIndexCache is { Count: > 0 } && (DateTime.UtcNow - _dictIndexBuiltUtc).TotalSeconds < 10) return _dictIndexCache;
 
             var officialDecks = await _db.VocabularyDecks.AsNoTracking()
                 .Where(d => d.Visibility == DeckVisibility.Official)
-                .Select(d => new { d.Id, d.Title, d.LanguageCode })
-                .ToDictionaryAsync(d => d.Id, d => (d.Title, d.LanguageCode));
+                .Select(d => new { d.Id, d.Title, d.LanguageCode, d.LevelTag })
+                .ToDictionaryAsync(d => d.Id, d => (d.Title, d.LanguageCode, d.LevelTag));
 
             var rawRows = await _db.VocabularyItems.AsNoTracking()
                 .Where(i => officialDecks.Keys.Contains(i.DeckId))
-                .Select(i => new { i.Id, i.DeckId, i.Word, i.Phonetic, i.MeaningVi, i.OrderIndex })
+                .Select(i => new
+                {
+                    i.Id,
+                    i.DeckId,
+                    i.Word,
+                    i.SecondaryScript,
+                    i.Phonetic,
+                    i.MeaningVi,
+                    i.HanVietOrRoot,
+                    i.LevelTag,
+                    i.OrderIndex
+                })
                 .ToListAsync();
 
             var built = new List<DictIndexRow>(rawRows.Count);
             foreach (var r in rawRows)
             {
                 if (!officialDecks.TryGetValue(r.DeckId, out var dInfo)) continue;
-                built.Add(new DictIndexRow(r.Id, r.DeckId, dInfo.LanguageCode, dInfo.Title, r.Word, r.Phonetic ?? "", r.MeaningVi ?? "", r.OrderIndex));
+                var word = r.Word ?? string.Empty;
+                var wordLower = word.Trim().ToLowerInvariant();
+                var wordBare = StripHeadwordDecorations(word, dInfo.LanguageCode);
+                var wordFolded = FoldText(wordBare);
+                var secLower = (r.SecondaryScript ?? string.Empty).Trim().ToLowerInvariant();
+                var phLower = (r.Phonetic ?? string.Empty).Trim().ToLowerInvariant();
+                var phFolded = FoldText(phLower);
+                var phCompact = CompactPhonetic(phFolded);
+                var viLower = (r.MeaningVi ?? string.Empty).Trim().ToLowerInvariant();
+                var viFolded = FoldText(viLower);
+                var hvClean = (r.HanVietOrRoot ?? string.Empty).Replace("Hán-Việt:", "", StringComparison.OrdinalIgnoreCase);
+                var hvFolded = FoldText(hvClean);
+                var lvl = string.IsNullOrWhiteSpace(r.LevelTag) ? dInfo.LevelTag : r.LevelTag;
+
+                built.Add(new DictIndexRow(
+                    r.Id,
+                    r.DeckId,
+                    dInfo.LanguageCode,
+                    dInfo.Title,
+                    lvl,
+                    ComputeLevelRank(lvl),
+                    word,
+                    wordLower,
+                    wordBare,
+                    wordFolded,
+                    secLower,
+                    phLower,
+                    phFolded,
+                    phCompact,
+                    viLower,
+                    viFolded,
+                    ExtractGlosses(r.MeaningVi, false),
+                    ExtractGlosses(r.MeaningVi, true),
+                    hvFolded,
+                    r.OrderIndex));
             }
             _dictIndexCache = built;
+            _dictIndexBuiltUtc = DateTime.UtcNow;
             return built;
         }
         finally
         {
             DictIndexLock.Release();
         }
+    }
+
+    private static int ScoreDictionaryRow(DictIndexRow row, string qLower, string qBare, string qFolded, string qCompact)
+    {
+        // Tier 1: Exact headword, article-stripped headword, or Traditional Chinese script
+        if (row.WordLower == qLower || row.WordBare == qBare || row.WordBare == qLower ||
+            (row.SecondaryLower.Length > 0 && row.SecondaryLower == qLower))
+            return 1000;
+
+        // Tier 2: Accent/umlaut/ß-folded exact headword (e.g. "strasse" -> "die Straße", "uber" -> "über")
+        if (qFolded.Length > 0 && row.WordFolded == qFolded)
+            return 940;
+
+        // Tier 3: Exact match on any individual Vietnamese gloss (e.g. "cà phê" -> coffee / 咖啡 / 커피 / der Kaffee)
+        for (var i = 0; i < row.GlossesLower.Length; i++)
+        {
+            if (row.GlossesLower[i] == qLower)
+                return i == 0 ? 915 : 895;
+        }
+
+        // Tier 4: Exact match on tone-stripped Pinyin / Romanization (e.g. "nihao", "ni hao", "kafei", "sarang")
+        if (qCompact.Length >= 2 && row.PhoneticCompact.Length > 0 &&
+            (row.PhoneticFolded == qFolded || row.PhoneticCompact == qCompact))
+            return 870;
+
+        // Tier 5: Accent-folded exact Vietnamese gloss or Han-Viet root (e.g. "ca phe", "kien tri")
+        if (qFolded.Length >= 2)
+        {
+            for (var i = 0; i < row.GlossesFolded.Length; i++)
+            {
+                if (row.GlossesFolded[i] == qFolded)
+                    return i == 0 ? 840 : 820;
+            }
+            if (row.HanVietFolded.Length > 0 && row.HanVietFolded == qFolded)
+                return 810;
+        }
+
+        // Tier 6: Headword starts with query (prefix match)
+        if (row.WordBare.StartsWith(qBare, StringComparison.Ordinal) ||
+            row.WordLower.StartsWith(qLower, StringComparison.Ordinal))
+            return 760;
+
+        // Tier 7: Whole-word / phrase match inside exact Vietnamese gloss (e.g. "nhà" in "ngôi nhà", NOT "nhân")
+        for (var i = 0; i < row.GlossesLower.Length; i++)
+        {
+            if (ContainsWholeToken(row.GlossesLower[i], qLower))
+                return i == 0 ? 720 : 695;
+        }
+
+        // Tier 8: Folded headword or phonetic prefix match (e.g. "pingg" -> "píngguǒ", "munch" -> "München")
+        if (qFolded.Length >= 2)
+        {
+            if (row.WordFolded.StartsWith(qFolded, StringComparison.Ordinal))
+                return 670;
+            if (qCompact.Length >= 2 && row.PhoneticCompact.StartsWith(qCompact, StringComparison.Ordinal))
+                return 650;
+        }
+
+        // Tier 9: Whole-word match inside folded Vietnamese gloss (e.g. "moi truong" -> "môi trường tự nhiên")
+        if (qFolded.Length >= 2)
+        {
+            for (var i = 0; i < row.GlossesFolded.Length; i++)
+            {
+                if (ContainsWholeToken(row.GlossesFolded[i], qFolded))
+                    return i == 0 ? 610 : 590;
+            }
+            if (row.HanVietFolded.Length > 0 && ContainsWholeToken(row.HanVietFolded, qFolded))
+                return 570;
+        }
+
+        // Tier 10: Whole-word token inside compound foreign headword (e.g. "up" -> "get up")
+        if (ContainsWholeToken(row.WordBare, qBare))
+            return 520;
+
+        // Tier 11: Substring inside foreign headword (or Traditional script)
+        if (qLower.Length >= 2 || (qLower.Length == 1 && qLower[0] > 127))
+        {
+            if (row.WordBare.Contains(qBare, StringComparison.Ordinal) ||
+                (qFolded.Length >= 2 && row.WordFolded.Contains(qFolded, StringComparison.Ordinal)) ||
+                (row.SecondaryLower.Length > 0 && row.SecondaryLower.Contains(qLower, StringComparison.Ordinal)))
+                return 420;
+        }
+
+        // Tier 12: Substring inside Vietnamese meaning or phonetic (require >= 2 chars to avoid noise)
+        if (qFolded.Length >= 2)
+        {
+            if (row.MeaningLower.Contains(qLower, StringComparison.Ordinal))
+                return 310;
+            if (row.MeaningFolded.Contains(qFolded, StringComparison.Ordinal))
+                return 260;
+            if (qCompact.Length >= 3 && row.PhoneticCompact.Contains(qCompact, StringComparison.Ordinal))
+                return 230;
+        }
+
+        return 0;
     }
 
     public async Task<List<DictionaryEntryDto>> SearchDictionaryAsync(
@@ -434,47 +715,96 @@ public class VocabularyService : IVocabularyService
         List<DictIndexRow> picked;
         if (string.IsNullOrWhiteSpace(clean))
         {
-            // Showcase balanced starter entries across languages
-            picked = pool
-                .Where(r => r.OrderIndex < 12)
-                .OrderBy(r => r.OrderIndex)
-                .Take(take)
-                .ToList();
+            // Showcase balanced A1/HSK1/TOPIK1 core entries across all selected languages
+            if (lang is null)
+            {
+                var perLang = Math.Max(4, take / 4);
+                var balanced = new List<DictIndexRow>(take);
+                foreach (var lc in new[] { "en", "zh", "ko", "de" })
+                {
+                    balanced.AddRange(index
+                        .Where(r => r.LanguageCode == lc && r.LevelRank == 1)
+                        .OrderBy(r => r.OrderIndex)
+                        .Take(perLang));
+                }
+                picked = balanced.Take(take).ToList();
+            }
+            else
+            {
+                picked = pool
+                    .Where(r => r.LevelRank == 1)
+                    .OrderBy(r => r.OrderIndex)
+                    .Take(take)
+                    .ToList();
+            }
         }
         else
         {
-            var exact = new List<DictIndexRow>();
-            var prefix = new List<DictIndexRow>();
-            var wordContains = new List<DictIndexRow>();
-            var viOrPhonetic = new List<DictIndexRow>();
+            var qLower = clean.ToLowerInvariant();
+            var qBare = StripHeadwordDecorations(clean, lang ?? "de");
+            var qFolded = FoldText(qBare);
+            var qCompact = CompactPhonetic(qFolded);
 
+            var scored = new List<(DictIndexRow Row, int Score)>(128);
             foreach (var row in pool)
             {
-                if (string.Equals(row.Word, clean, StringComparison.OrdinalIgnoreCase))
-                {
-                    exact.Add(row);
-                }
-                else if (row.Word.StartsWith(clean, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prefix.Count < take * 2) prefix.Add(row);
-                }
-                else if (row.Word.Contains(clean, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (wordContains.Count < take * 2) wordContains.Add(row);
-                }
-                else if (row.MeaningVi.Contains(clean, StringComparison.OrdinalIgnoreCase) ||
-                         row.Phonetic.Contains(clean, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (viOrPhonetic.Count < take * 2) viOrPhonetic.Add(row);
-                }
+                var s = ScoreDictionaryRow(row, qLower, qBare, qFolded, qCompact);
+                if (s > 0) scored.Add((row, s));
             }
 
-            picked = exact
-                .Concat(prefix.OrderBy(r => r.Word.Length))
-                .Concat(wordContains.OrderBy(r => r.Word.Length))
-                .Concat(viOrPhonetic.OrderBy(r => r.Word.Length))
-                .Take(take)
+            var ordered = scored
+                .OrderByDescending(x => x.Score)
+                .ThenBy(x => x.Row.LevelRank)
+                .ThenBy(x => x.Row.WordBare.Length)
+                .ThenBy(x => x.Row.OrderIndex)
                 .ToList();
+
+            // When searching across ALL 4 languages (e.g. Vietnamese "cà phê", "môi trường"),
+            // ensure high-confidence matches from every language appear right near the top!
+            if (lang is null && ordered.Count > take)
+            {
+                var selectedIds = new HashSet<Guid>();
+                var balanced = new List<DictIndexRow>(take);
+
+                // First preserve all exact/near-exact hits (>= 840) in strict relevance order
+                foreach (var item in ordered.Where(x => x.Score >= 840))
+                {
+                    if (balanced.Count >= take) break;
+                    if (selectedIds.Add(item.Row.Id)) balanced.Add(item.Row);
+                }
+
+                // Guarantee at least top 4 good hits per language if available (>= 580)
+                if (balanced.Count < take)
+                {
+                    foreach (var lc in new[] { "en", "zh", "ko", "de" })
+                    {
+                        var added = 0;
+                        foreach (var item in ordered)
+                        {
+                            if (balanced.Count >= take || added >= 4) break;
+                            if (item.Row.LanguageCode != lc || item.Score < 580) continue;
+                            if (selectedIds.Add(item.Row.Id))
+                            {
+                                balanced.Add(item.Row);
+                                added++;
+                            }
+                        }
+                    }
+                }
+
+                // Fill remaining slots strictly by overall relevance
+                foreach (var item in ordered)
+                {
+                    if (balanced.Count >= take) break;
+                    if (selectedIds.Add(item.Row.Id)) balanced.Add(item.Row);
+                }
+
+                picked = balanced;
+            }
+            else
+            {
+                picked = ordered.Take(take).Select(x => x.Row).ToList();
+            }
         }
 
         if (picked.Count == 0) return new List<DictionaryEntryDto>();

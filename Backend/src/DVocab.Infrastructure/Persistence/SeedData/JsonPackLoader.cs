@@ -8,7 +8,7 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v5-50k";
+    private const string PackVersionTag = "v6-50k-r2";
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -245,6 +245,7 @@ public static class JsonPackLoader
                 }
             }
             DVocab.Infrastructure.Services.VocabularyTopicCatalog.ClearCache();
+            DVocab.Infrastructure.Services.VocabularyService.ClearDictionaryCache();
         }
         finally
         {

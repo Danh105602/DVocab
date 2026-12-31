@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   BookA,
   Sparkles,
+  X,
 } from "lucide-react";
 import FlagIcon from "@/components/FlagIcon";
 import HanziStrokeGuide from "@/components/HanziStrokeGuide";
@@ -19,16 +20,33 @@ import { deckUrl } from "@/lib/routes";
 import { useDVocab } from "@/context/DVocabContext";
 import { LANG_META, type DictionaryEntryDto, type LanguageCode } from "@/lib/types";
 
-const QUICK_LOOKUPS = [
+const QUICK_LOOKUPS: { label: string; lang: "all" | LanguageCode }[] = [
+  { label: "cà phê", lang: "all" },
+  { label: "môi trường", lang: "all" },
   { label: "sustainable", lang: "en" },
-  { label: "negotiate", lang: "en" },
+  { label: "nihao", lang: "zh" },
   { label: "坚持不懈", lang: "zh" },
-  { label: "咖啡", lang: "zh" },
   { label: "사랑", lang: "ko" },
-  { label: "행복", lang: "ko" },
-  { label: "aufstehen", lang: "de" },
+  { label: "Bahnhof", lang: "de" },
   { label: "Gesundheit", lang: "de" },
 ];
+
+function isExactMatch(entry: DictionaryEntryDto, q: string): boolean {
+  const clean = q.trim().toLowerCase();
+  if (!clean) return false;
+  const bare = entry.word
+    .replace(/^(der\/die|der|die|das)\s+/i, "")
+    .replace(/,.*$/, "")
+    .replace(/\s*\(.*?\)\s*$/, "")
+    .trim()
+    .toLowerCase();
+  if (entry.word.trim().toLowerCase() === clean || bare === clean) return true;
+  if (entry.secondaryScript?.trim().toLowerCase() === clean) return true;
+  const glosses = entry.meaningVi
+    .split(/[;,/|]/)
+    .map((g) => g.replace(/^\([^)]*\)\s*/, "").trim().toLowerCase());
+  return glosses.includes(clean);
+}
 
 export default function DictionaryStudio() {
   const { refreshProgress } = useDVocab();
@@ -39,33 +57,38 @@ export default function DictionaryStudio() {
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const reqSeqRef = useRef(0);
+
+  const runSearch = useCallback(async (q: string, l: "all" | LanguageCode) => {
+    const seq = ++reqSeqRef.current;
+    setLoading(true);
+    setSearchError(null);
+    try {
+      const res = await api.searchDictionary(q.trim(), l, 40);
+      if (seq !== reqSeqRef.current) return;
+      setEntries(res);
+      setSelected((prev) => {
+        if (!q.trim() && prev && res.some((r) => r.id === prev.id)) return prev;
+        return res[0] || null;
+      });
+    } catch (e) {
+      if (seq !== reqSeqRef.current) return;
+      setSearchError(e instanceof Error ? e.message : "Không thể tra cứu từ điển lúc này.");
+      setEntries([]);
+    } finally {
+      if (seq === reqSeqRef.current) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setSearchError(null);
-      try {
-        const res = await api.searchDictionary(query, lang, 36);
-        if (!active) return;
-        setEntries(res);
-        setSelected((prev) =>
-          prev && res.some((r) => r.id === prev.id) ? prev : res[0] || null
-        );
-      } catch (e) {
-        if (!active) return;
-        setSearchError(e instanceof Error ? e.message : "Không thể tra cứu từ điển lúc này.");
-        setEntries([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }, 180);
+    const timer = window.setTimeout(() => {
+      void runSearch(query, lang);
+    }, 150);
 
     return () => {
-      active = false;
       window.clearTimeout(timer);
     };
-  }, [query, lang]);
+  }, [query, lang, runSearch]);
 
   async function handleSaveToSrs(entry: DictionaryEntryDto) {
     try {
@@ -87,20 +110,44 @@ export default function DictionaryStudio() {
           </h1>
         </div>
         <p className="text-sm text-zinc-400 mt-1">
-          Tra cứu tức thì bằng ngoại ngữ, phiên âm hoặc tiếng Việt across 4 ngôn ngữ Anh · Trung · Hàn · Đức — nghe phát âm chuẩn, xem cách viết chữ Hán &amp; lưu ngay vào hàng đợi ôn tập SRS.
+          Tra cứu chuẩn xác 100% bằng ngoại ngữ, Pinyin không dấu, danh từ Đức (không cần der/die/das), Hán–Việt hoặc nghĩa tiếng Việt có/không dấu trên cả 4 ngôn ngữ Anh · Trung · Hàn · Đức.
         </p>
       </div>
 
       {/* Search Bar & Language Filter */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[260px]">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nhập từ vựng, Pinyin hoặc nghĩa tiếng Việt (VD: sustainable, 苹果, 사과, Bahnhof, môi trường)..."
-            className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#1c1d22] border border-[#2f323d] focus:border-[#5b8def] outline-none text-sm text-white placeholder:text-zinc-500"
-          />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runSearch(query, lang);
+        }}
+        className="flex flex-wrap items-center gap-3"
+      >
+        <div className="relative flex-1 min-w-[260px] flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Nhập từ vựng, Pinyin (vd: nihao), nghĩa Việt (vd: cà phê, môi trường) hoặc từ Đức (vd: Bahnhof)..."
+              className="w-full pl-10 pr-9 py-3 rounded-xl bg-[#1c1d22] border border-[#2f323d] focus:border-[#5b8def] outline-none text-sm text-white placeholder:text-zinc-500"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                title="Xóa từ khóa"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            className="px-4 py-3 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            Tra từ
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -120,7 +167,7 @@ export default function DictionaryStudio() {
             </button>
           ))}
         </div>
-      </div>
+      </form>
 
       {/* Quick Lookup Chips */}
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -133,7 +180,7 @@ export default function DictionaryStudio() {
             type="button"
             onClick={() => {
               setQuery(item.label);
-              setLang(item.lang as LanguageCode);
+              setLang(item.lang);
             }}
             className="px-2.5 py-1 rounded-lg bg-[#1e1f24] hover:bg-[#272a34] border border-[#2c2e36] text-zinc-300 hover:text-white cursor-pointer"
           >
@@ -147,7 +194,7 @@ export default function DictionaryStudio() {
         {/* Left Results List */}
         <div className="lg:col-span-5 rounded-2xl bg-[#1a1c22] border border-[#2f3340] p-3 space-y-2 max-h-[650px] overflow-y-auto">
           <div className="px-2 py-1 text-xs text-zinc-400 flex items-center justify-between">
-            <span>{loading ? "Đang tìm kiếm..." : `Tìm thấy ${entries.length} kết quả`}</span>
+            <span>{loading ? "Đang tìm kiếm..." : `Tìm thấy ${entries.length} kết quả phù hợp nhất`}</span>
             {query && (
               <button
                 type="button"
@@ -168,6 +215,7 @@ export default function DictionaryStudio() {
           ) : (
             entries.map((item) => {
               const active = selected?.id === item.id;
+              const exact = isExactMatch(item, query);
               return (
                 <button
                   key={item.id}
@@ -180,12 +228,17 @@ export default function DictionaryStudio() {
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <FlagIcon code={item.languageCode} className="w-4 h-3 rounded-[2px] shrink-0" />
                       <span className="font-bold text-white text-sm truncate">{item.word}</span>
                       <span className="px-1.5 py-0.5 rounded bg-[#272b36] text-[10px] text-[#8ab4f8] font-semibold">
                         {item.levelTag}
                       </span>
+                      {exact && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                          Chính xác
+                        </span>
+                      )}
                     </div>
                     {item.phonetic && (
                       <div className="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">
