@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -23,6 +24,41 @@ public class AiStudioService : IAiStudioService
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true
+    };
+
+    private static readonly ConcurrentDictionary<string, List<TranslationSentenceDto>> TranslationPoolCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, List<TranslationArticleDto>> TranslationArticleCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Dictionary<string, string[]> TierOrderByLang = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["en"] = new[] { "A1", "A2", "B1", "B2", "C1", "C2", "IELTS Core", "TOEIC", "THPT QG", "Chuyên ngành", "Mở rộng" },
+        ["zh"] = new[] { "HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9", "Thương mại", "Khoa học", "Báo chí", "Thành ngữ" },
+        ["ko"] = new[] { "TOPIK 1", "TOPIK 2", "TOPIK 3", "TOPIK 4", "TOPIK 5", "TOPIK 6" },
+        ["de"] = new[] { "A1", "A2", "B1", "B2", "C1", "C2" }
+    };
+
+    private static readonly Dictionary<string, string> TopicLabelMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["greetings"] = "Giao tiếp & Chào hỏi",
+        ["personal-info"] = "Thông tin cá nhân",
+        ["family-people"] = "Gia đình & Con người",
+        ["numbers-quantity"] = "Số đếm & Lượng từ",
+        ["time-weather"] = "Thời gian & Thời tiết",
+        ["food-drink"] = "Ẩm thực & Đồ uống",
+        ["home-living"] = "Nhà cửa & Đời sống",
+        ["shopping-money"] = "Mua sắm & Tài chính",
+        ["travel-transport"] = "Du lịch & Giao thông",
+        ["school-study"] = "Học tập & Giáo dục",
+        ["work-career"] = "Công việc & Công sở",
+        ["health-body"] = "Sức khỏe & Cơ thể",
+        ["hobbies-media"] = "Giải trí & Đời sống",
+        ["nature-env"] = "Thiên nhiên & Môi trường",
+        ["tech-science"] = "Công nghệ & Khoa học",
+        ["society-law"] = "Xã hội & Pháp lý",
+        ["business-economy"] = "Kinh doanh & Kinh tế",
+        ["culture-art"] = "Văn hóa & Nghệ thuật",
+        ["feelings-traits"] = "Cảm xúc & Tính cách",
+        ["actions-verbs"] = "Động từ & Hành động"
     };
 
     public AiStudioService(
@@ -964,6 +1000,477 @@ public class AiStudioService : IAiStudioService
             bestMissing,
             xp,
             streak);
+    }
+
+    public async Task<List<TranslationTierDto>> GetTranslationTiersAsync(string languageCode)
+    {
+        var lang = (languageCode ?? "en").Trim().ToLowerInvariant();
+        var officialDecks = await _db.VocabularyDecks
+            .AsNoTracking()
+            .Where(d => d.LanguageCode == lang && d.Visibility == DeckVisibility.Official)
+            .Select(d => new
+            {
+                d.LevelTag,
+                d.Title,
+                d.Category,
+                WordCount = d.Items.Count()
+            })
+            .ToListAsync();
+
+        var readingCounts = await _db.ReadingPassages
+            .AsNoTracking()
+            .Where(r => r.LanguageCode == lang)
+            .GroupBy(r => r.LevelTag)
+            .Select(g => new { LevelTag = g.Key, Count = g.Count() })
+            .ToListAsync();
+
+        var readingMap = readingCounts.ToDictionary(x => x.LevelTag, x => x.Count, StringComparer.OrdinalIgnoreCase);
+
+        // Keep every substantial tier (>= 300 sentences available)
+        var tiers = new List<TranslationTierDto>();
+        foreach (var grp in officialDecks.GroupBy(d => d.LevelTag, StringComparer.OrdinalIgnoreCase))
+        {
+            var levelTag = grp.First().LevelTag;
+            var totalWords = grp.Sum(x => x.WordCount);
+            readingMap.TryGetValue(levelTag, out var artCount);
+            if (totalWords < 300) continue;
+
+            var pool = await GetOrBuildTranslationPoolAsync(lang, levelTag);
+            if (pool.Count < 300) continue;
+
+            var topTopics = pool
+                .Select(s => s.Topic)
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .GroupBy(t => t)
+                .OrderByDescending(g => g.Count())
+                .Take(8)
+                .Select(g => g.Key)
+                .ToList();
+
+            tiers.Add(new TranslationTierDto(
+                levelTag,
+                grp.First().Title,
+                grp.First().Category,
+                pool.Count,
+                artCount,
+                topTopics));
+        }
+
+        var order = TierOrderByLang.TryGetValue(lang, out var arr) ? arr : Array.Empty<string>();
+        return tiers
+            .OrderBy(t =>
+            {
+                var idx = Array.FindIndex(order, o => string.Equals(o, t.LevelTag, StringComparison.OrdinalIgnoreCase));
+                return idx >= 0 ? idx : 999;
+            })
+            .ThenBy(t => t.LevelTag, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<TranslationRandomPackDto> GetRandomTranslationPackAsync(
+        string languageCode,
+        string levelTag,
+        int count = 10,
+        string? topic = null,
+        IReadOnlyCollection<string>? excludeIds = null)
+    {
+        var lang = (languageCode ?? "en").Trim().ToLowerInvariant();
+        var clampedCount = Math.Clamp(count, 3, 30);
+
+        if (string.IsNullOrWhiteSpace(levelTag))
+        {
+            var tiers = await GetTranslationTiersAsync(lang);
+            levelTag = tiers.FirstOrDefault()?.LevelTag ?? (lang == "zh" ? "HSK 1" : lang == "ko" ? "TOPIK 1" : "A1");
+        }
+
+        var pool = await GetOrBuildTranslationPoolAsync(lang, levelTag);
+        var filtered = string.IsNullOrWhiteSpace(topic) || string.Equals(topic, "all", StringComparison.OrdinalIgnoreCase)
+            ? pool
+            : pool.Where(s => string.Equals(s.Topic, topic.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+        if (filtered.Count == 0) filtered = pool;
+
+        var excludeSet = excludeIds is { Count: > 0 }
+            ? new HashSet<string>(excludeIds, StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var unseen = filtered.Where(s => !excludeSet.Contains(s.Id)).ToList();
+        var seen = filtered.Where(s => excludeSet.Contains(s.Id)).ToList();
+
+        ShuffleInPlace(unseen);
+        var chosen = unseen.Take(clampedCount).ToList();
+
+        if (chosen.Count < clampedCount && seen.Count > 0)
+        {
+            ShuffleInPlace(seen);
+            chosen.AddRange(seen.Take(clampedCount - chosen.Count));
+        }
+
+        var seed = Random.Shared.Next(100000, 999999);
+        var topicSuffix = !string.IsNullOrWhiteSpace(topic) && !string.Equals(topic, "all", StringComparison.OrdinalIgnoreCase)
+            ? $" · Chủ đề {topic}"
+            : "";
+
+        return new TranslationRandomPackDto(
+            lang,
+            levelTag,
+            $"Bài luyện dịch ngẫu nhiên {levelTag}{topicSuffix} (#{seed})",
+            filtered.Count,
+            chosen.Count,
+            seed,
+            chosen);
+    }
+
+    public async Task<List<TranslationArticleDto>> GetTranslationArticlesAsync(
+        string languageCode,
+        string? levelTag = null,
+        bool randomize = false,
+        int limit = 30)
+    {
+        var lang = (languageCode ?? "en").Trim().ToLowerInvariant();
+        var allArticles = await GetOrBuildTranslationArticlesAsync(lang);
+
+        IEnumerable<TranslationArticleDto> query = allArticles;
+        if (!string.IsNullOrWhiteSpace(levelTag) && !string.Equals(levelTag, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(a => string.Equals(a.LevelTag, levelTag.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        var list = query.ToList();
+        if (randomize) ShuffleInPlace(list);
+
+        return list.Take(Math.Clamp(limit, 1, 60)).ToList();
+    }
+
+    private async Task<List<TranslationArticleDto>> GetOrBuildTranslationArticlesAsync(string lang)
+    {
+        if (TranslationArticleCache.TryGetValue(lang, out var cached) && cached.Count > 0)
+            return cached;
+
+        var passages = await _db.ReadingPassages
+            .AsNoTracking()
+            .Where(r => r.LanguageCode == lang)
+            .OrderBy(r => r.LevelTag)
+            .ThenBy(r => r.Title)
+            .ToListAsync();
+
+        var articles = new List<TranslationArticleDto>();
+        foreach (var p in passages)
+        {
+            var sentences = ExtractAlignedPassageSentences(p);
+            if (sentences.Count == 0) continue;
+
+            var summary = sentences[0].Vi.Length > 120
+                ? sentences[0].Vi[..117] + "..."
+                : sentences[0].Vi;
+
+            articles.Add(new TranslationArticleDto(
+                $"rp-{p.Id:N}",
+                p.LanguageCode,
+                p.LevelTag,
+                string.IsNullOrWhiteSpace(p.Topic) ? "Đọc báo song ngữ" : p.Topic,
+                p.Title,
+                summary,
+                sentences));
+        }
+
+        TranslationArticleCache[lang] = articles;
+        return articles;
+    }
+
+    private async Task<List<TranslationSentenceDto>> GetOrBuildTranslationPoolAsync(string lang, string levelTag)
+    {
+        var cacheKey = $"{lang}:{levelTag}";
+        if (TranslationPoolCache.TryGetValue(cacheKey, out var cached) && cached.Count > 0)
+            return cached;
+
+        var list = new List<TranslationSentenceDto>();
+        var dedup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // 1. High-quality natural sentences from ReadingPassages of this (lang, levelTag)
+        var passages = await _db.ReadingPassages
+            .AsNoTracking()
+            .Where(r => r.LanguageCode == lang && r.LevelTag == levelTag)
+            .ToListAsync();
+
+        foreach (var p in passages)
+        {
+            foreach (var s in ExtractAlignedPassageSentences(p))
+            {
+                var norm = NormalizeDedupKey(s.Target);
+                if (norm.Length > 4 && dedup.Add(norm))
+                    list.Add(s);
+            }
+        }
+
+        // 2. Massive Official VocabularyItems example pool for this (lang, levelTag)
+        var deckIds = await _db.VocabularyDecks
+            .AsNoTracking()
+            .Where(d => d.LanguageCode == lang && d.Visibility == DeckVisibility.Official && d.LevelTag == levelTag)
+            .Select(d => d.Id)
+            .ToListAsync();
+
+        if (deckIds.Count > 0)
+        {
+            var items = await _db.VocabularyItems
+                .AsNoTracking()
+                .Where(i => deckIds.Contains(i.DeckId))
+                .Select(i => new
+                {
+                    i.Id,
+                    i.Word,
+                    i.Phonetic,
+                    i.PartOfSpeech,
+                    i.MeaningVi,
+                    i.ExamplesJson,
+                    i.LanguageMetaJson
+                })
+                .ToListAsync();
+
+            var isCjk = lang is "zh" or "ko";
+            foreach (var it in items)
+            {
+                var parsedExamples = ParseVocabExamples(it.ExamplesJson);
+                var topicLabel = ExtractTopicLabel(it.LanguageMetaJson);
+                var shortMeaning = FirstGloss(it.MeaningVi);
+
+                foreach (var ex in parsedExamples)
+                {
+                    var target = (ex.Sentence ?? "").Trim();
+                    var vi = CleanVietnameseTranslation((ex.TranslationVi ?? "").Trim());
+                    if (!IsCleanBilingualSentence(target, vi, isCjk)) continue;
+
+                    var norm = NormalizeDedupKey(target);
+                    if (!dedup.Add(norm)) continue;
+
+                    var reading = !string.IsNullOrWhiteSpace(ex.Reading) ? ex.Reading.Trim() : (it.Phonetic ?? "").Trim();
+                    var hint = BuildSmartGrammarHint(lang, it.Word, shortMeaning, it.PartOfSpeech, levelTag);
+
+                    list.Add(new TranslationSentenceDto(
+                        $"vb-{it.Id:N}",
+                        levelTag,
+                        topicLabel,
+                        vi,
+                        target,
+                        reading,
+                        it.Word,
+                        shortMeaning,
+                        it.PartOfSpeech,
+                        hint,
+                        "vocab_bank"));
+                    break; // 1 cleanest example per word keeps pool super diverse
+                }
+            }
+        }
+
+        if (list.Count > 0)
+        {
+            TranslationPoolCache[cacheKey] = list;
+        }
+        return list;
+    }
+
+    private static List<TranslationSentenceDto> ExtractAlignedPassageSentences(ReadingPassage p)
+    {
+        var results = new List<TranslationSentenceDto>();
+        var isCjk = p.LanguageCode is "zh" or "ko";
+
+        var nativeParas = Regex.Split((p.ContentText ?? "").Trim(), @"\r?\n\s*\r?\n+")
+            .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        var viParas = Regex.Split((p.TranslationVi ?? "").Trim(), @"\r?\n\s*\r?\n+")
+            .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        var phParas = Regex.Split((p.PhoneticText ?? "").Trim(), @"\r?\n\s*\r?\n+")
+            .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+
+        int paraCount = Math.Min(nativeParas.Count, viParas.Count);
+        int seq = 0;
+
+        for (int i = 0; i < paraCount; i++)
+        {
+            var nSents = SplitIntoSentences(nativeParas[i], isCjk);
+            var vSents = SplitIntoSentences(viParas[i], false);
+            var pSents = i < phParas.Count ? SplitIntoSentences(phParas[i], false) : new List<string>();
+
+            if (nSents.Count == vSents.Count && nSents.Count > 0)
+            {
+                for (int k = 0; k < nSents.Count; k++)
+                {
+                    var target = nSents[k].Trim();
+                    var vi = CleanVietnameseTranslation(vSents[k].Trim());
+                    if (!IsCleanBilingualSentence(target, vi, isCjk)) continue;
+
+                    seq++;
+                    var ph = k < pSents.Count ? pSents[k].Trim() : "";
+                    results.Add(new TranslationSentenceDto(
+                        $"rp-{p.Id:N}-{seq}",
+                        p.LevelTag,
+                        string.IsNullOrWhiteSpace(p.Topic) ? "Đọc báo song ngữ" : p.Topic,
+                        vi,
+                        target,
+                        ph,
+                        p.Title,
+                        p.Topic,
+                        "Bài đọc",
+                        BuildPassageGrammarHint(p.LanguageCode, p.LevelTag, p.Topic),
+                        "reading"));
+                }
+            }
+            else
+            {
+                var target = nativeParas[i];
+                var vi = CleanVietnameseTranslation(viParas[i]);
+                if (!IsCleanBilingualSentence(target, vi, isCjk)) continue;
+
+                seq++;
+                var ph = i < phParas.Count ? phParas[i] : "";
+                results.Add(new TranslationSentenceDto(
+                    $"rp-{p.Id:N}-{seq}",
+                    p.LevelTag,
+                    string.IsNullOrWhiteSpace(p.Topic) ? "Đọc báo song ngữ" : p.Topic,
+                    vi,
+                    target,
+                    ph,
+                    p.Title,
+                    p.Topic,
+                    "Đoạn văn",
+                    BuildPassageGrammarHint(p.LanguageCode, p.LevelTag, p.Topic),
+                    "reading"));
+            }
+        }
+
+        return results;
+    }
+
+    private static List<string> SplitIntoSentences(string text, bool isCjk)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return new List<string>();
+        var pattern = isCjk
+            ? @"(?<=[。！？.!?])\s*"
+            : @"(?<=[.!?])\s+(?=[\p{Lu}""'„«0-9])";
+        return Regex.Split(text.Trim(), pattern)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 2)
+            .ToList();
+    }
+
+    private sealed record RawVocabExample(string? Sentence, string? Reading, string? TranslationVi);
+
+    private static List<RawVocabExample> ParseVocabExamples(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json.Length < 5) return new List<RawVocabExample>();
+        try
+        {
+            return JsonSerializer.Deserialize<List<RawVocabExample>>(json, JsonOpts) ?? new List<RawVocabExample>();
+        }
+        catch
+        {
+            return new List<RawVocabExample>();
+        }
+    }
+
+    private static string ExtractTopicLabel(string? metaJson)
+    {
+        if (string.IsNullOrWhiteSpace(metaJson) || metaJson.Length < 5) return "Tổng hợp";
+        try
+        {
+            using var doc = JsonDocument.Parse(metaJson);
+            if (doc.RootElement.TryGetProperty("topicId", out var prop))
+            {
+                var raw = (prop.GetString() ?? "").Trim();
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    if (TopicLabelMap.TryGetValue(raw, out var mapped)) return mapped;
+                    return raw;
+                }
+            }
+        }
+        catch
+        {
+            // ignore malformed meta
+        }
+        return "Tổng hợp";
+    }
+
+    private static string FirstGloss(string? meaningVi)
+    {
+        if (string.IsNullOrWhiteSpace(meaningVi)) return "";
+        var first = meaningVi.Split(new[] { ';', '|', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
+        if (first.Length > 60) first = first[..57] + "...";
+        return first;
+    }
+
+    private static string CleanVietnameseTranslation(string vi)
+    {
+        if (string.IsNullOrWhiteSpace(vi)) return "";
+        // Fix occasional unclosed parenthesis like "(hỏi số lượng." -> ""
+        var openCount = vi.Count(c => c == '(');
+        var closeCount = vi.Count(c => c == ')');
+        if (openCount > closeCount)
+        {
+            var lastOpen = vi.LastIndexOf('(');
+            if (lastOpen > 0)
+            {
+                vi = vi[..lastOpen].TrimEnd(' ', ',', ';') + ".";
+            }
+        }
+        return vi.Trim();
+    }
+
+    private static bool IsCleanBilingualSentence(string target, string vi, bool isCjk)
+    {
+        if (string.IsNullOrWhiteSpace(target) || string.IsNullOrWhiteSpace(vi)) return false;
+        if (isCjk)
+        {
+            if (target.Length < 4 || target.Length > 260) return false;
+        }
+        else
+        {
+            var wordCount = target.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+            if (wordCount < 3 || target.Length < 10 || target.Length > 340) return false;
+        }
+        if (vi.Length < 8 || vi.Length > 360) return false;
+        if (target.Contains("TODO", StringComparison.OrdinalIgnoreCase) || target.Contains("http", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return true;
+    }
+
+    private static string NormalizeDedupKey(string text)
+        => Regex.Replace(text.ToLowerInvariant(), @"[\p{P}\p{S}\s]+", "");
+
+    private static string BuildSmartGrammarHint(string lang, string word, string meaningVi, string pos, string levelTag)
+    {
+        var posPart = string.IsNullOrWhiteSpace(pos) ? "" : $" ({pos})";
+        var baseTip = !string.IsNullOrWhiteSpace(meaningVi)
+            ? $"Từ khóa {levelTag}: \"{word}\"{posPart} = {meaningVi}. "
+            : $"Từ khóa {levelTag}: \"{word}\"{posPart}. ";
+
+        return baseTip + lang switch
+        {
+            "zh" => "Chú ý trật tự: Chủ ngữ + Thời gian/Địa điểm + Động từ + Tân ngữ.",
+            "ko" => "Động từ/tính từ đứng cuối câu; chú ý tiểu từ (-은/는, -이/가, -을/를) và đuôi câu lịch sự.",
+            "de" => "Động từ chia đứng vị trí số 2; viết hoa tất cả danh từ và chú ý mạo từ der/die/das.",
+            _ => "Chú ý thì động từ, mạo từ (a/an/the) và giới từ đi kèm từ khóa."
+        };
+    }
+
+    private static string BuildPassageGrammarHint(string lang, string levelTag, string topic)
+    {
+        return lang switch
+        {
+            "zh" => $"Câu trích từ bài đọc chuẩn {levelTag} ({topic}). Chú ý cụm định ngữ đứng trước danh từ (…的…) và từ nối câu.",
+            "ko" => $"Câu trích từ bài đọc chuẩn {levelTag} ({topic}). Chú ý liên kết mệnh đề (-고, -지만, -아서/어서) và đuôi kết câu.",
+            "de" => $"Câu trích từ bài đọc chuẩn {levelTag} ({topic}). Chú ý vị trí động từ trong mệnh đề chính/phụ (weil, dass, wenn).",
+            _ => $"Câu trích từ bài đọc chuẩn {levelTag} ({topic}). Giữ sát nghĩa tự nhiên, chú ý thì động từ và cụm từ cố định (collocation)."
+        };
+    }
+
+    private static void ShuffleInPlace<T>(IList<T> items)
+    {
+        for (int i = items.Count - 1; i > 0; i--)
+        {
+            int j = Random.Shared.Next(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
     }
 
     private static (int Score, List<string> Matched, List<string> Missing) ScoreTranslationPair(

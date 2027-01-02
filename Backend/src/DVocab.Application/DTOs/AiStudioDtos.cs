@@ -179,3 +179,42 @@ public record GradeTranslationResponse(
     List<string> MissingTokens,
     int XpAwarded,
     StreakSummaryDto? Streak);
+
+public record TranslationTierDto(
+    string LevelTag,
+    string Title,
+    string Category,
+    int TotalSentences,
+    int ReadingArticlesCount,
+    List<string> Topics);
+
+public record TranslationSentenceDto(
+    string Id,
+    string LevelTag,
+    string Topic,
+    string Vi,
+    string Target,
+    string Phonetic,
+    string FocusWord,
+    string FocusMeaningVi,
+    string PartOfSpeech,
+    string GrammarHint,
+    string SourceType);
+
+public record TranslationRandomPackDto(
+    string LanguageCode,
+    string LevelTag,
+    string PackTitle,
+    int TotalPoolCount,
+    int ReturnedCount,
+    int Seed,
+    List<TranslationSentenceDto> Sentences);
+
+public record TranslationArticleDto(
+    string Id,
+    string LanguageCode,
+    string LevelTag,
+    string Category,
+    string Title,
+    string SummaryVi,
+    List<TranslationSentenceDto> Sentences);

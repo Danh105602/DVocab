@@ -28,6 +28,9 @@ import type {
   StreakSummaryDto,
   StudyGroupDetailDto,
   StudyGroupSummaryDto,
+  TranslationArticleDto,
+  TranslationRandomPackDto,
+  TranslationTierDto,
   TtsResponse,
   UserProfileDto,
   VocabularyDeckDetailDto,
@@ -481,4 +484,38 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  getTranslationTiers: (language: string) =>
+    request<TranslationTierDto[]>(
+      `/api/ai-studio/translation-tiers?language=${encodeURIComponent(language)}`
+    ),
+  getRandomTranslationPack: (params: {
+    language: string;
+    level: string;
+    count?: number;
+    topic?: string;
+    excludeIds?: string[];
+  }) => {
+    const sp = new URLSearchParams({
+      language: params.language,
+      level: params.level,
+      count: String(params.count ?? 10),
+    });
+    if (params.topic && params.topic !== "all") sp.set("topic", params.topic);
+    if (params.excludeIds && params.excludeIds.length > 0) {
+      sp.set("excludeIds", params.excludeIds.slice(-150).join(","));
+    }
+    return request<TranslationRandomPackDto>(`/api/ai-studio/translation-random?${sp.toString()}`);
+  },
+  getTranslationArticles: (params: {
+    language: string;
+    level?: string;
+    random?: boolean;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams({ language: params.language });
+    if (params.level && params.level !== "all") sp.set("level", params.level);
+    if (params.random) sp.set("random", "true");
+    if (params.limit) sp.set("limit", String(params.limit));
+    return request<TranslationArticleDto[]>(`/api/ai-studio/translation-articles?${sp.toString()}`);
+  },
 };

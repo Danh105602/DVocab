@@ -50,6 +50,36 @@ public class AiStudioController : ApiControllerBase
         return Ok(await _studio.GradeTranslationAsync(userId, request));
     }
 
+    [HttpGet("translation-tiers")]
+    public async Task<ActionResult<List<TranslationTierDto>>> GetTranslationTiers([FromQuery] string language = "en")
+    {
+        return Ok(await _studio.GetTranslationTiersAsync(language));
+    }
+
+    [HttpGet("translation-random")]
+    public async Task<ActionResult<TranslationRandomPackDto>> GetRandomTranslationPack(
+        [FromQuery] string language = "en",
+        [FromQuery] string level = "",
+        [FromQuery] int count = 10,
+        [FromQuery] string? topic = null,
+        [FromQuery] string? excludeIds = null)
+    {
+        var excluded = string.IsNullOrWhiteSpace(excludeIds)
+            ? null
+            : excludeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return Ok(await _studio.GetRandomTranslationPackAsync(language, level, count, topic, excluded));
+    }
+
+    [HttpGet("translation-articles")]
+    public async Task<ActionResult<List<TranslationArticleDto>>> GetTranslationArticles(
+        [FromQuery] string language = "en",
+        [FromQuery] string? level = null,
+        [FromQuery] bool random = false,
+        [FromQuery] int limit = 30)
+    {
+        return Ok(await _studio.GetTranslationArticlesAsync(language, level, random, limit));
+    }
+
     [HttpPost("extract-vocab")]
     public async Task<ActionResult<SmartVocabExtractResponse>> ExtractVocab([FromBody] SmartVocabExtractRequest request)
     {

@@ -573,6 +573,49 @@ export interface GradeTranslationResponse {
   streak?: StreakSummaryDto | null;
 }
 
+export interface TranslationTierDto {
+  levelTag: string;
+  title: string;
+  category: string;
+  totalSentences: number;
+  readingArticlesCount: number;
+  topics: string[];
+}
+
+export interface TranslationSentenceDto {
+  id: string;
+  levelTag: string;
+  topic: string;
+  vi: string;
+  target: string;
+  phonetic: string;
+  focusWord: string;
+  focusMeaningVi: string;
+  partOfSpeech: string;
+  grammarHint: string;
+  sourceType: "reading" | "vocab_bank" | "curated";
+}
+
+export interface TranslationRandomPackDto {
+  languageCode: LanguageCode;
+  levelTag: string;
+  packTitle: string;
+  totalPoolCount: number;
+  returnedCount: number;
+  seed: number;
+  sentences: TranslationSentenceDto[];
+}
+
+export interface TranslationArticleDto {
+  id: string;
+  languageCode: LanguageCode;
+  levelTag: string;
+  category: string;
+  title: string;
+  summaryVi: string;
+  sentences: TranslationSentenceDto[];
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }

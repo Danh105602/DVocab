@@ -88,6 +88,18 @@ public interface IAiStudioService
     Task<RoleplayTurnResponse> ReplyRoleplayAsync(Guid userId, RoleplayTurnRequest request);
     Task<EssayRubricResponse> GradeEssayAsync(Guid userId, EssayRubricRequest request);
     Task<GradeTranslationResponse> GradeTranslationAsync(Guid userId, GradeTranslationRequest request);
+    Task<List<TranslationTierDto>> GetTranslationTiersAsync(string languageCode);
+    Task<TranslationRandomPackDto> GetRandomTranslationPackAsync(
+        string languageCode,
+        string levelTag,
+        int count = 10,
+        string? topic = null,
+        IReadOnlyCollection<string>? excludeIds = null);
+    Task<List<TranslationArticleDto>> GetTranslationArticlesAsync(
+        string languageCode,
+        string? levelTag = null,
+        bool randomize = false,
+        int limit = 30);
     Task<SmartVocabExtractResponse> ExtractVocabularyAsync(Guid userId, SmartVocabExtractRequest request);
     Task<AnalyticsOverviewDto> GetAnalyticsOverviewAsync(Guid userId);
     Task<ClaimQuestResponse> ClaimQuestRewardAsync(Guid userId, ClaimQuestRequest request);
