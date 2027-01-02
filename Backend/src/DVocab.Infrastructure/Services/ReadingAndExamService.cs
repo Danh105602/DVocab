@@ -114,20 +114,50 @@ public class ReadingAndExamService : IReadingAndExamService
         var lang = request.LanguageCode.Trim().ToLowerInvariant();
         var level = request.LevelTag.Trim();
 
+        // Map specialized certification tracks (IELTS, TOEIC, HSK 7-9, TOCFL) cleanly to their richest backing decks
+        var mappedDeckLevel = (lang, level) switch
+        {
+            ("en", "IELTS Academic") => "IELTS Core",
+            ("en", "IELTS General") => "B2",
+            ("en", "TOEIC L&R") => "TOEIC",
+            ("en", "TOEIC Bridge") => "A2",
+            ("zh", "HSK 7-9") => "HSK 7-9",
+            ("zh", "TOCFL Novice") => "HSK 1",
+            ("zh", "TOCFL Band A") => "HSK 2",
+            ("zh", "TOCFL Band B") => "HSK 4",
+            ("zh", "TOCFL Band C") => "HSK 6",
+            _ => level
+        };
+
         var deck = await _db.VocabularyDecks
             .AsNoTracking()
-            .Where(d => d.LanguageCode == lang && d.LevelTag == level)
+            .Where(d => d.LanguageCode == lang && d.LevelTag == mappedDeckLevel)
             .OrderBy(d => d.Visibility)
             .FirstOrDefaultAsync()
+            ?? await _db.VocabularyDecks
+                .AsNoTracking()
+                .Where(d => d.LanguageCode == lang)
+                .OrderBy(d => d.Visibility)
+                .FirstOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Chưa có bộ từ vựng cho ngôn ngữ {lang.ToUpperInvariant()} hạng {level}.");
 
-        var totalWords = await _db.VocabularyItems.AsNoTracking().CountAsync(v => v.DeckId == deck.Id);
+        var isTocfl = level.StartsWith("TOCFL", StringComparison.OrdinalIgnoreCase);
+        var baseQuery = _db.VocabularyItems
+            .AsNoTracking()
+            .Where(v => v.DeckId == deck.Id);
+
+        if (isTocfl)
+        {
+            var tradCount = await baseQuery.CountAsync(v => v.SecondaryScript != null && v.SecondaryScript != "");
+            if (tradCount >= 12)
+                baseQuery = baseQuery.Where(v => v.SecondaryScript != null && v.SecondaryScript != "");
+        }
+
+        var totalWords = await baseQuery.CountAsync();
         var maxOffset = Math.Max(0, totalWords - 80);
         var randomOffset = maxOffset > 0 ? Random.Shared.Next(0, maxOffset) : 0;
 
-        var pool = await _db.VocabularyItems
-            .AsNoTracking()
-            .Where(v => v.DeckId == deck.Id)
+        var pool = await baseQuery
             .OrderBy(v => v.OrderIndex)
             .Skip(randomOffset)
             .Take(80)
@@ -141,6 +171,16 @@ public class ReadingAndExamService : IReadingAndExamService
                 .OrderBy(v => v.OrderIndex)
                 .Take(80)
                 .ToListAsync();
+        }
+
+        // Convert pool display words to Traditional Chinese (繁體字) for generated TOCFL mock exams!
+        if (isTocfl)
+        {
+            foreach (var item in pool)
+            {
+                if (!string.IsNullOrWhiteSpace(item.SecondaryScript))
+                    item.Word = item.SecondaryScript;
+            }
         }
 
         var exam = ExamCatalog.BuildExamFromPool(lang, level, pool, request.QuestionCount);

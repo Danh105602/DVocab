@@ -27,6 +27,10 @@ public static class ExamCatalog
             ("en", "B2") => ("IELTS 6.5 / FCE B2", "IELTS 6.5 / Cambridge B2 First", 35, 70, 135),
             ("en", "C1") => ("IELTS 8.0 / CAE C1", "IELTS 8.0 / Cambridge C1 Advanced", 40, 75, 150),
             ("en", "C2") => ("Cambridge C2 CPE", "Cambridge C2 Proficiency (CPE)", 45, 75, 165),
+            ("en", "IELTS Academic") => ("IELTS Academic", "IELTS Academic (Band 6.5–8.5)", 35, 70, 180),
+            ("en", "IELTS General") => ("IELTS General", "IELTS General Training", 30, 65, 155),
+            ("en", "TOEIC L&R") => ("ETS TOEIC L&R", "ETS TOEIC Listening & Reading (10–990)", 30, 65, 175),
+            ("en", "TOEIC Bridge") => ("ETS TOEIC Bridge", "ETS TOEIC Bridge (A1–B1)", 20, 60, 130),
 
             ("zh", "HSK 1") => ("HSK 1", "HSK Cấp 1", 25, 60, 95),
             ("zh", "HSK 2") => ("HSK 2", "HSK Cấp 2", 30, 60, 105),
@@ -34,6 +38,11 @@ public static class ExamCatalog
             ("zh", "HSK 4") => ("HSK 4", "HSK Cấp 4", 40, 65, 135),
             ("zh", "HSK 5") => ("HSK 5", "HSK Cấp 5", 45, 70, 150),
             ("zh", "HSK 6") => ("HSK 6", "HSK Cấp 6", 50, 70, 165),
+            ("zh", "HSK 7-9") => ("HSK 3.0 (7–9)", "HSK 3.0 Cao cấp (Bậc 7–9)", 40, 70, 200),
+            ("zh", "TOCFL Novice") => ("TOCFL Novice", "TOCFL 準備級 (Phồn thể Đài Loan)", 20, 60, 110),
+            ("zh", "TOCFL Band A") => ("TOCFL Band A", "TOCFL 基礎級 Band A (Phồn thể)", 25, 65, 135),
+            ("zh", "TOCFL Band B") => ("TOCFL Band B", "TOCFL 進階高階級 Band B (Phồn thể)", 30, 65, 165),
+            ("zh", "TOCFL Band C") => ("TOCFL Band C", "TOCFL 流利精通級 Band C (Phồn thể)", 35, 70, 200),
 
             ("ko", "TOPIK 1") => ("TOPIK I · Cấp 1", "TOPIK I (Cấp 1)", 25, 60, 95),
             ("ko", "TOPIK 2") => ("TOPIK I · Cấp 2", "TOPIK I (Cấp 2)", 30, 65, 105),
@@ -62,7 +71,7 @@ public static class ExamCatalog
     {
         var canonical = new List<Exam>(120);
 
-        // Phần 1 · Bộ 1: 24 hand-crafted official international certification exams
+        // Phần 1 · Bộ 1: 24 hand-crafted official international certification exams + 12 IELTS/TOEIC/HSK 7-9/TOCFL packs
         var set1 = new List<Exam>();
         set1.AddRange(EnglishExams.BuildAll());
         set1.AddRange(ChineseExams.BuildAll());
@@ -74,6 +83,8 @@ public static class ExamCatalog
                 e.ExamType = $"{e.ExamType} · Bộ 1";
         }
         canonical.AddRange(set1);
+        canonical.AddRange(IeltsToeicExams.BuildAll());
+        canonical.AddRange(Hsk3AndTocflExams.BuildAll());
 
         // Phần 2 (Bộ 2 · 12 câu) & Phần 3 (Bộ 3 · 15 câu): Built deterministically from our 72 authentic real-world passages
         var allPassages = ReadingCatalog.BuildAllPassages();

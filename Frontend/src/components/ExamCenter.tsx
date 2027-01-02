@@ -29,6 +29,8 @@ import { speakText } from "@/lib/speech";
 import { recordMistake } from "@/lib/mistakes";
 import FlagIcon from "./FlagIcon";
 import EssayGraderStudio from "./EssayGraderStudio";
+import ExamPathwayStudio from "./exam/ExamPathwayStudio";
+import { EXTRA_OFFICIAL_SPECS, convertOfficialScore } from "./exam/examBlueprints";
 import {
   LANG_META,
   type ExamAttemptSummaryDto,
@@ -331,7 +333,7 @@ const LANG_TRACKS: {
   {
     code: "en",
     name: "Tiếng Anh",
-    system: "Cambridge CEFR & IELTS",
+    system: "IELTS · TOEIC ETS · Cambridge CEFR",
     levels: [
       { tag: "A1", cert: "Cambridge A1", desc: "Nền tảng cơ bản" },
       { tag: "A2", cert: "Cambridge A2 KET", desc: "Giao tiếp đời sống" },
@@ -339,19 +341,28 @@ const LANG_TRACKS: {
       { tag: "B2", cert: "IELTS 6.5 / FCE", desc: "Trung cao cấp" },
       { tag: "C1", cert: "IELTS 8.0 / CAE", desc: "Học thuật cao cấp" },
       { tag: "C2", cert: "Cambridge C2 CPE", desc: "Thành thạo bản xứ" },
+      { tag: "IELTS Academic", cert: "IELTS Academic", desc: "Band 6.5–8.5 · Du học" },
+      { tag: "IELTS General", cert: "IELTS General", desc: "Định cư & Công sở" },
+      { tag: "TOEIC L&R", cert: "ETS TOEIC 990", desc: "Chuẩn 7 Parts L&R" },
+      { tag: "TOEIC Bridge", cert: "TOEIC Bridge", desc: "Nền tảng A1–B1" },
     ],
   },
   {
     code: "zh",
     name: "Tiếng Trung",
-    system: "Chứng chỉ HSK 1 → 6",
+    system: "HSK 3.0 (1→9) & TOCFL Phồn thể",
     levels: [
-      { tag: "HSK 1", cert: "HSK Cấp 1", desc: "40 câu · 150 từ" },
-      { tag: "HSK 2", cert: "HSK Cấp 2", desc: "60 câu · 300 từ" },
-      { tag: "HSK 3", cert: "HSK Cấp 3", desc: "80 câu · 600 từ" },
-      { tag: "HSK 4", cert: "HSK Cấp 4", desc: "100 câu · 1.200 từ" },
-      { tag: "HSK 5", cert: "HSK Cấp 5", desc: "100 câu · 2.500 từ" },
-      { tag: "HSK 6", cert: "HSK Cấp 6", desc: "101 câu · 5.000 từ" },
+      { tag: "HSK 1", cert: "HSK Cấp 1", desc: "40 câu · 380 từ" },
+      { tag: "HSK 2", cert: "HSK Cấp 2", desc: "60 câu · 550 từ" },
+      { tag: "HSK 3", cert: "HSK Cấp 3", desc: "80 câu · 1.100 từ" },
+      { tag: "HSK 4", cert: "HSK Cấp 4", desc: "100 câu · 1.800 từ" },
+      { tag: "HSK 5", cert: "HSK Cấp 5", desc: "100 câu · 2.800 từ" },
+      { tag: "HSK 6", cert: "HSK Cấp 6", desc: "101 câu · 4.500 từ" },
+      { tag: "HSK 7-9", cert: "HSK 3.0 (7–9)", desc: "Cao cấp · 10.600 từ" },
+      { tag: "TOCFL Novice", cert: "TOCFL 準備級", desc: "Phồn thể Nhập môn" },
+      { tag: "TOCFL Band A", cert: "TOCFL 基礎級", desc: "Phồn thể A1–A2" },
+      { tag: "TOCFL Band B", cert: "TOCFL 進階高階", desc: "Phồn thể B1–B2" },
+      { tag: "TOCFL Band C", cert: "TOCFL 流利精通", desc: "Phồn thể C1–C2" },
     ],
   },
   {
@@ -415,9 +426,10 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
   const [genCount, setGenCount] = useState<number>(15);
   const [paperSearch, setPaperSearch] = useState("");
   const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
-  const [lobbyMode, setLobbyMode] = useState<"mock" | "essay">("mock");
+  const [lobbyMode, setLobbyMode] = useState<"mock" | "pathway" | "essay">("mock");
   const [audioRate, setAudioRate] = useState<number>(0.95);
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
+  const [revealedTranscripts, setRevealedTranscripts] = useState<Record<string, boolean>>({});
 
   const [allLangExams, setAllLangExams] = useState<ExamSummaryDto[]>([]);
   const [attempts, setAttempts] = useState<ExamAttemptSummaryDto[]>([]);
@@ -558,6 +570,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     setAnswers({});
     setFlagged(new Set());
     setPlayCounts({});
+    setRevealedTranscripts({});
     setSectionFilter("all");
     setActiveIndex(0);
     setResult(null);
@@ -618,7 +631,9 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
   const passageTextSize =
     fontSize === "sm" ? "text-xs leading-6" : fontSize === "lg" ? "text-base leading-8" : "text-sm leading-7";
 
-  const currentSpec = OFFICIAL_SPECS[`${selectedLang}:${selectedLevel}`];
+  const currentSpec =
+    OFFICIAL_SPECS[`${selectedLang}:${selectedLevel}`] ||
+    EXTRA_OFFICIAL_SPECS[`${selectedLang}:${selectedLevel}`];
 
   /* ==================== 1. PRE-EXAM BRIEFING SCREEN (chinesetest.online Quiz Landing) ==================== */
   if (briefingExam && !activeExam) {
@@ -943,6 +958,22 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                     <strong className="text-amber-300">+{result.xpAwarded} XP</strong> &amp;{" "}
                     <strong className="text-cyan-300">+{result.gemsAwarded} Gems</strong>
                   </p>
+                  {(() => {
+                    const conv = convertOfficialScore(
+                      activeExam.summary.languageCode,
+                      activeExam.summary.levelTag,
+                      result.scorePercent
+                    );
+                    return (
+                      <div className="mt-2 inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-[#15161a]/90 border border-[#3a558c] text-xs">
+                        <span className="font-extrabold text-[#8ab4f8]">📊 Quy đổi chính thức: {conv.label}</span>
+                        <span className="text-zinc-400">({conv.scale})</span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                          {conv.badge}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -1109,35 +1140,59 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                   </button>
                 </div>
 
-                {/* Audio Player with Speed & Play Count */}
+                {/* Audio Player with Speed, Play Count & Optional Transcript */}
                 {currentQ.audioText && (
-                  <div className="p-4 rounded-xl bg-[#161a26] border border-[#2f4570] flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => playExamAudio(currentQ)}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
-                      >
-                        <Volume2 className="w-4 h-4" /> Phát Audio bài nghe
-                      </button>
-                      <div className="flex items-center rounded-lg bg-[#15161a] border border-[#2c2e36] p-0.5">
-                        {[0.8, 0.95, 1.15].map((r) => (
+                  <div className="p-4 rounded-xl bg-[#161a26] border border-[#2f4570] space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => playExamAudio(currentQ)}
+                          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3b66f5] hover:bg-[#4d76ff] text-white text-xs font-bold cursor-pointer"
+                        >
+                          <Volume2 className="w-4 h-4" /> Phát Audio bài nghe
+                        </button>
+                        <div className="flex items-center rounded-lg bg-[#15161a] border border-[#2c2e36] p-0.5">
+                          {[0.8, 0.95, 1.15].map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              onClick={() => setAudioRate(r)}
+                              className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                                audioRate === r ? "bg-[#243451] text-[#8ab4f8]" : "text-zinc-400"
+                              }`}
+                            >
+                              {r === 0.95 ? "1x" : `${r}x`}
+                            </button>
+                          ))}
+                        </div>
+                        {(playCounts[currentQ.id] || 0) > 0 && (
                           <button
-                            key={r}
                             type="button"
-                            onClick={() => setAudioRate(r)}
-                            className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
-                              audioRate === r ? "bg-[#243451] text-[#8ab4f8]" : "text-zinc-400"
-                            }`}
+                            onClick={() =>
+                              setRevealedTranscripts((prev) => ({
+                                ...prev,
+                                [currentQ.id]: !prev[currentQ.id],
+                              }))
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-[#272a34] hover:bg-[#323644] text-[11px] font-bold text-zinc-200 cursor-pointer"
                           >
-                            {r === 0.95 ? "1x" : `${r}x`}
+                            {revealedTranscripts[currentQ.id] ? "Ẩn Transcript" : "Xem Transcript"}
                           </button>
-                        ))}
+                        )}
                       </div>
+                      <span className="text-xs text-zinc-400">
+                        Đã phát: <strong className="text-[#8ab4f8]">{playCounts[currentQ.id] || 0}</strong> lần (khuyến nghị 2 lần chuẩn thi thật)
+                      </span>
                     </div>
-                    <span className="text-xs text-zinc-400">
-                      Đã phát: <strong className="text-[#8ab4f8]">{playCounts[currentQ.id] || 0}</strong> lần (khuyến nghị 2 lần chuẩn thi thật)
-                    </span>
+                    {revealedTranscripts[currentQ.id] && (
+                      <div className="p-3 rounded-lg bg-[#15161a] border border-[#2a2c34] text-xs text-zinc-300 leading-relaxed">
+                        <span className="text-[10px] font-bold uppercase text-[#8ab4f8] block mb-1">
+                          Transcript bài nghe:
+                        </span>
+                        {currentQ.audioText}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1325,13 +1380,22 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
             Phòng Thi Chứng Chỉ Quốc Tế ({allLangExams.length} bộ đề · {currentTrack.name})
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
-            Tổ chức chuẩn theo mô hình thi thử quốc tế (ChineseTest HSK 1–6 · Cambridge/IELTS A1–C2 · TOPIK 1–6 · Goethe A1–C2) với bảng cấu trúc từng phần thi, nhiều bộ đề luyện theo cấp bậc và phòng thi đếm ngược.
+            Tổ chức chuẩn quốc tế (IELTS Academic &amp; GT · ETS TOEIC 990 · HSK 3.0 Cấp 1–9 · TOCFL Phồn thể Đài Loan · TOPIK 1–6 · Goethe A1–C2) kèm thi thử nguyên lộ trình 4 kỹ năng &amp; quy đổi điểm thật.
           </p>
         </div>
 
         {/* Top Font Size Selector + Exam Mode Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl bg-[#1e1f24] border border-[#2c2e36]">
+          <div className="flex flex-wrap items-center p-1 rounded-xl bg-[#1e1f24] border border-[#2c2e36] gap-1">
+            <button
+              type="button"
+              onClick={() => setLobbyMode("pathway")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                lobbyMode === "pathway" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-white"
+              }`}
+            >
+              🧭 Thi thử Nguyên lộ trình
+            </button>
             <button
               type="button"
               onClick={() => setLobbyMode("mock")}
@@ -1339,7 +1403,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                 lobbyMode === "mock" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-white"
               }`}
             >
-              📝 Đề thi Trắc nghiệm (72 bộ)
+              📝 Kho đề Chứng chỉ ({allLangExams.length} bộ)
             </button>
             <button
               type="button"
@@ -1369,6 +1433,18 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
           </div>
         </div>
       </div>
+
+      {lobbyMode === "pathway" && (
+        <ExamPathwayStudio
+          activeLanguage={selectedLang}
+          onStartExamId={(id) => openBriefing(id)}
+          onSelectLanguage={(lang) => setSelectedLang(lang)}
+          onJumpToEssay={(lang) => {
+            setSelectedLang(lang);
+            setLobbyMode("essay");
+          }}
+        />
+      )}
 
       {lobbyMode === "essay" && (
         <EssayGraderStudio initialLanguage={selectedLang} onStreakUpdated={onStreakUpdated} />
@@ -1418,7 +1494,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {currentTrack.levels.map((lv) => {
             const active = selectedLevel === lv.tag;
             const info = bestByLevel[lv.tag];
@@ -1618,7 +1694,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
               🎲 Muốn luyện thêm Bộ 4, Bộ 5...? Tạo đề thi mở rộng chuẩn {currentLevelInfo.cert}
             </h3>
             <p className="text-xs text-zinc-400">
-              Sinh ngay bộ đề mới rút từ kho 5.000+ từ vựng chuẩn {selectedLevel} (Nghe hiểu · Ngữ pháp · Điền từ · Viết).
+              Sinh ngay bộ đề mới rút từ kho 82.000+ từ vựng chuẩn {selectedLevel} (Nghe hiểu · Ngữ pháp · Điền từ · Viết).
             </p>
           </div>
 
