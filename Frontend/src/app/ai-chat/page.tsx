@@ -4,11 +4,13 @@ import AiRoleplayStudio from "@/components/AiRoleplayStudio";
 import { useDVocab } from "@/context/DVocabContext";
 
 export default function AiChatPage() {
-  const { user, refreshProgress } = useDVocab();
+  const { user, selectedLanguage, refreshProgress } = useDVocab();
+  const activeLang = selectedLanguage || user?.activeLanguageCode || "en";
 
   return (
     <AiRoleplayStudio
-      initialLanguage={user?.activeLanguageCode || "en"}
+      key={activeLang}
+      initialLanguage={activeLang}
       onStreakUpdated={refreshProgress}
     />
   );

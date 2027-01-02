@@ -8,11 +8,11 @@ import { isLanguageCode } from "@/lib/routes";
 
 function ExamsPageInner() {
   const searchParams = useSearchParams();
-  const { refreshProgress } = useDVocab();
+  const { refreshProgress, selectedLanguage } = useDVocab();
   const langParam = searchParams.get("lang");
-  const activeLanguage = isLanguageCode(langParam) ? langParam : "all";
+  const activeLanguage = isLanguageCode(langParam) ? langParam : selectedLanguage || "en";
 
-  return <ExamCenter activeLanguage={activeLanguage} onStreakUpdated={refreshProgress} />;
+  return <ExamCenter key={activeLanguage} activeLanguage={activeLanguage} onStreakUpdated={refreshProgress} />;
 }
 
 export default function ExamsPage() {

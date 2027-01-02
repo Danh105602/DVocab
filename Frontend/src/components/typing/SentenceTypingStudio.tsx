@@ -38,11 +38,22 @@ function normalizeCompare(s: string, lang: LanguageCode): string {
 }
 
 export default function SentenceTypingStudio() {
-  const { allDecks, refreshProgress } = useDVocab();
+  const { allDecks, selectedLanguage, refreshProgress } = useDVocab();
 
-  const [lang, setLang] = useState<LanguageCode>("en");
+  const [lang, setLang] = useState<LanguageCode>(selectedLanguage || "en");
   const [sourceMode, setSourceMode] = useState<"curated" | "deck">("curated");
-  const [selectedUnitId, setSelectedUnitId] = useState<string>(SENTENCE_TYPING_UNITS[0].id);
+  const [selectedUnitId, setSelectedUnitId] = useState<string>(() => {
+    const initLang = selectedLanguage || "en";
+    return (SENTENCE_TYPING_UNITS.find((u) => u.languageCode === initLang) || SENTENCE_TYPING_UNITS[0]).id;
+  });
+
+  useEffect(() => {
+    if (selectedLanguage && selectedLanguage !== lang) {
+      setLang(selectedLanguage);
+      const first = SENTENCE_TYPING_UNITS.find((u) => u.languageCode === selectedLanguage);
+      if (first) setSelectedUnitId(first.id);
+    }
+  }, [selectedLanguage, lang]);
   const [dynamicSteps, setDynamicSteps] = useState<TypingStep[]>([]);
   const [selectedDeckId, setSelectedDeckId] = useState<string>("");
   const [loadingDynamic, setLoadingDynamic] = useState(false);
@@ -329,25 +340,32 @@ export default function SentenceTypingStudio() {
         </div>
       </div>
 
-      {/* 4-Language Switcher + Mode Toggle */}
+      {/* Active Language Badge (or 4-Language Switcher when unscoped) + Mode Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {LANGUAGES.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => setLang(code)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                lang === code
-                  ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
-                  : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
-              }`}
-            >
-              <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
-              <span>{LANG_META[code].name}</span>
-            </button>
-          ))}
-        </div>
+        {selectedLanguage ? (
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#243451] text-[#93b8fa] border border-[#3d5b8c] text-xs font-semibold">
+            <FlagIcon code={lang} className="w-4 h-3 rounded-[2px]" />
+            <span>{LANG_META[lang].name} · {unitsForLang.length} chủ đề gõ câu</span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {LANGUAGES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                  lang === code
+                    ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
+                    : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
+                }`}
+              >
+                <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
+                <span>{LANG_META[code].name}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex items-center gap-1 p-1 rounded-xl bg-[#1e1f24] border border-[#2c2e36] text-xs">
           <button
@@ -366,7 +384,7 @@ export default function SentenceTypingStudio() {
               sourceMode === "deck" ? "bg-[#3b66f5] text-white" : "text-zinc-400 hover:text-white"
             }`}
           >
-            <Database className="w-3.5 h-3.5" /> Luyện từ kho 50.000 từ
+            <Database className="w-3.5 h-3.5" /> Luyện từ kho 82.000 từ
           </button>
         </div>
       </div>

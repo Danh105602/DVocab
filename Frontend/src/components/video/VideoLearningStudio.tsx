@@ -49,10 +49,18 @@ function computeSimilarity(spoken: string, target: string, lang: LanguageCode): 
 }
 
 export default function VideoLearningStudio() {
-  const { refreshProgress } = useDVocab();
+  const { refreshProgress, selectedLanguage } = useDVocab();
 
-  const [lang, setLang] = useState<LanguageCode>("en");
-  const [selectedLessonId, setSelectedLessonId] = useState<string>(VIDEO_LESSONS[0].id);
+  const [lang, setLang] = useState<LanguageCode>(selectedLanguage || "en");
+  const [selectedLessonId, setSelectedLessonId] = useState<string>(
+    () => VIDEO_LESSONS.find((v) => v.languageCode === (selectedLanguage || "en"))?.id || VIDEO_LESSONS[0].id
+  );
+
+  useEffect(() => {
+    if (selectedLanguage && selectedLanguage !== lang) {
+      setLang(selectedLanguage);
+    }
+  }, [selectedLanguage, lang]);
   const [mode, setMode] = useState<VideoMode>("subtitles");
   const [activeLineIdx, setActiveLineIdx] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
@@ -218,24 +226,31 @@ export default function VideoLearningStudio() {
         </p>
       </div>
 
-      {/* Language Filter */}
-      <div className="flex flex-wrap items-center gap-2">
-        {LANGUAGES.map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setLang(code)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-              lang === code
-                ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
-                : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
-            }`}
-          >
-            <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
-            <span>{LANG_META[code].name}</span>
-          </button>
-        ))}
-      </div>
+      {/* Active Language Indicator (or fallback 4-language filter when unscoped) */}
+      {selectedLanguage ? (
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#243451] text-[#93b8fa] border border-[#3d5b8c] text-xs font-semibold">
+          <FlagIcon code={lang} className="w-4 h-3 rounded-[2px]" />
+          <span>{LANG_META[lang].name} · {lessonsForLang.length} bài hội thoại Video</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {LANGUAGES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setLang(code)}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                lang === code
+                  ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
+                  : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
+              }`}
+            >
+              <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
+              <span>{LANG_META[code].name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Video Lesson Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

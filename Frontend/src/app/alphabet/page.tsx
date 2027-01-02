@@ -8,13 +8,13 @@ import { isLanguageCode } from "@/lib/routes";
 
 function AlphabetPageInner() {
   const searchParams = useSearchParams();
-  const { user } = useDVocab();
+  const { user, selectedLanguage } = useDVocab();
   const langParam = searchParams.get("lang");
   const initialLang = isLanguageCode(langParam)
     ? langParam
-    : user?.activeLanguageCode || "en";
+    : selectedLanguage || user?.activeLanguageCode || "en";
 
-  return <AlphabetAcademy initialLang={initialLang} />;
+  return <AlphabetAcademy key={initialLang} initialLang={initialLang} />;
 }
 
 export default function AlphabetPage() {

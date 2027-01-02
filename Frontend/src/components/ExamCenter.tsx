@@ -1454,44 +1454,46 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
       {lobbyMode === "mock" && (
       <>
 
-      {/* STEP 1: CHOOSE LANGUAGE */}
-      <div className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <span className="w-[3px] h-4 rounded-full bg-amber-400" />
-          <h2 className="text-sm font-bold text-white">Bước 1 · Chọn kỳ thi / ngôn ngữ</h2>
-        </div>
+      {/* STEP 1: CHOOSE LANGUAGE (hidden when workspace language is focused) */}
+      {activeLanguage === "all" && (
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+            <h2 className="text-sm font-bold text-white">Bước 1 · Chọn kỳ thi / ngôn ngữ</h2>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {LANG_TRACKS.map((track) => {
-            const active = selectedLang === track.code;
-            return (
-              <button
-                key={track.code}
-                type="button"
-                onClick={() => setSelectedLang(track.code)}
-                className={`p-4 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  active
-                    ? "bg-[#243451] border-[#5b8def] shadow-md"
-                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-zinc-500"
-                }`}
-              >
-                <FlagIcon code={track.code} className="w-8 h-5 rounded-[3px] shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-bold text-white text-sm">{track.name}</div>
-                  <div className="text-[11px] text-zinc-400 truncate">{track.system}</div>
-                </div>
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {LANG_TRACKS.map((track) => {
+              const active = selectedLang === track.code;
+              return (
+                <button
+                  key={track.code}
+                  type="button"
+                  onClick={() => setSelectedLang(track.code)}
+                  className={`p-4 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                    active
+                      ? "bg-[#243451] border-[#5b8def] shadow-md"
+                      : "bg-[#1e1f24] border-[#2c2e36] hover:border-zinc-500"
+                  }`}
+                >
+                  <FlagIcon code={track.code} className="w-8 h-5 rounded-[3px] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-white text-sm">{track.name}</div>
+                    <div className="text-[11px] text-zinc-400 truncate">{track.system}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* STEP 2: CHOOSE CERTIFICATION LEVEL */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-2">
           <span className="w-[3px] h-4 rounded-full bg-amber-400" />
           <h2 className="text-sm font-bold text-white">
-            Bước 2 · Chọn cấp độ thi ({currentTrack.name})
+            {activeLanguage === "all" ? "Bước 2 · " : ""}Chọn cấp độ thi ({currentTrack.name} · {currentTrack.system})
           </h2>
         </div>
 

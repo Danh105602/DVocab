@@ -26,6 +26,7 @@ import AlphabetWritingPad from "@/components/alphabet/AlphabetWritingPad";
 import AlphabetCombinerLab from "@/components/alphabet/AlphabetCombinerLab";
 import { ALPHABET_GUIDES, type AlphabetEntry } from "@/data/alphabet";
 import { speakText } from "@/lib/speech";
+import { useDVocab } from "@/context/DVocabContext";
 import { LANG_META, type LanguageCode } from "@/lib/types";
 
 const LANGUAGES: LanguageCode[] = ["en", "zh", "ko", "de"];
@@ -52,6 +53,7 @@ const LANG_CARDS: { code: LanguageCode; shortStat: string; subtitle: string }[] 
 ];
 
 export default function AlphabetAcademy({ initialLang = "en" }: { initialLang?: LanguageCode }) {
+  const { selectedLanguage } = useDVocab();
   const [lang, setLang] = useState<LanguageCode>(initialLang);
   const [tab, setTab] = useState<AcademyTab>("chart");
   const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
@@ -290,7 +292,9 @@ export default function AlphabetAcademy({ initialLang = "en" }: { initialLang?: 
             <span>Bước 1 · Nền tảng Nhập môn bắt buộc trước khi học từ vựng</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#7aa2f7]">
-            Bảng chữ cái &amp; Hệ thống chữ viết 4 Ngôn ngữ
+            {selectedLanguage
+              ? `Bảng chữ cái & Nhập môn ${LANG_META[lang].name}`
+              : "Bảng chữ cái & Hệ thống chữ viết 4 Ngôn ngữ"}
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
             Học chuẩn từ con số 0: nghe từng chữ cái chậm rãi, xem khẩu hình miệng, tập viết trực tiếp trên bảng kẻ ô, ghép vần/khối âm tiết thực tế và kiểm tra phản xạ nhận diện mặt chữ.
@@ -320,42 +324,44 @@ export default function AlphabetAcademy({ initialLang = "en" }: { initialLang?: 
         </div>
       </div>
 
-      {/* 4 Language Foundation Selector Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {LANG_CARDS.map((card) => {
-          const active = lang === card.code;
-          const total = ALPHABET_GUIDES[card.code].entries.length;
-          const done = ALPHABET_GUIDES[card.code].entries.filter((e) =>
-            masteredIds.includes(e.id)
-          ).length;
-          return (
-            <button
-              key={card.code}
-              type="button"
-              onClick={() => switchLanguage(card.code)}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-2 ${
-                active
-                  ? "bg-[#243451] border-[#4b7bec] shadow-md"
-                  : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FlagIcon code={card.code} className="w-7 h-5 rounded-[3px] shrink-0" />
-                  <span className="font-bold text-white text-sm truncate">
-                    {LANG_META[card.code].name}
+      {/* 4 Language Foundation Selector Cards (only shown when no workspace language is locked) */}
+      {!selectedLanguage && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {LANG_CARDS.map((card) => {
+            const active = lang === card.code;
+            const total = ALPHABET_GUIDES[card.code].entries.length;
+            const done = ALPHABET_GUIDES[card.code].entries.filter((e) =>
+              masteredIds.includes(e.id)
+            ).length;
+            return (
+              <button
+                key={card.code}
+                type="button"
+                onClick={() => switchLanguage(card.code)}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-2 ${
+                  active
+                    ? "bg-[#243451] border-[#4b7bec] shadow-md"
+                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FlagIcon code={card.code} className="w-7 h-5 rounded-[3px] shrink-0" />
+                    <span className="font-bold text-white text-sm truncate">
+                      {LANG_META[card.code].name}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-[#3b66f5]/20 text-[#93b8fa] text-[10px] font-bold shrink-0">
+                    {done}/{total}
                   </span>
                 </div>
-                <span className="px-2 py-0.5 rounded-md bg-[#3b66f5]/20 text-[#93b8fa] text-[10px] font-bold shrink-0">
-                  {done}/{total}
-                </span>
-              </div>
-              <div className="text-xs font-bold text-[#8ab4f8]">{card.shortStat}</div>
-              <div className="text-[11px] text-zinc-400 leading-snug">{card.subtitle}</div>
-            </button>
-          );
-        })}
-      </div>
+                <div className="text-xs font-bold text-[#8ab4f8]">{card.shortStat}</div>
+                <div className="text-[11px] text-zinc-400 leading-snug">{card.subtitle}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* 4 Deep Learning Mode Tabs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#1a1c22] border border-[#2f3340]">

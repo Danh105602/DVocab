@@ -4,12 +4,18 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, BadgeCheck, Pin, ChevronRight } from "lucide-react";
 import FlagIcon from "@/components/FlagIcon";
+import LanguageFolderView from "@/components/vocabulary/LanguageFolderView";
 import { useDVocab } from "@/context/DVocabContext";
 import { deckUrl, langUrl } from "@/lib/routes";
 
 export default function VocabularyHub() {
-  const { orderedLanguages, languages, allDecks, pinnedLangs, togglePin } = useDVocab();
+  const { orderedLanguages, languages, allDecks, pinnedLangs, togglePin, selectedLanguage } = useDVocab();
   const [search, setSearch] = useState("");
+
+  // When the user has chosen a focused language workspace, show ONLY that language's vocabulary decks!
+  if (selectedLanguage) {
+    return <LanguageFolderView lang={selectedLanguage} />;
+  }
 
   const searchResults = useMemo(() => {
     const q = search.trim().toLowerCase();

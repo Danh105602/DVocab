@@ -41,10 +41,26 @@ export default function ExamPathwayStudio({
   onJumpToEssay,
   onSelectLanguage,
 }: Props) {
+  const scopedPathways = useMemo(
+    () => EXAM_PATHWAYS.filter((p) => p.languageCode === activeLanguage),
+    [activeLanguage]
+  );
+
   const [selectedPathwayId, setSelectedPathwayId] = useState<string>(() => {
     const match = EXAM_PATHWAYS.find((p) => p.languageCode === activeLanguage);
     return match ? match.id : EXAM_PATHWAYS[0].id;
   });
+
+  useEffect(() => {
+    const match = EXAM_PATHWAYS.find((p) => p.languageCode === activeLanguage);
+    if (match) {
+      setSelectedPathwayId((prev) =>
+        EXAM_PATHWAYS.some((p) => p.id === prev && p.languageCode === activeLanguage)
+          ? prev
+          : match.id
+      );
+    }
+  }, [activeLanguage]);
 
   const [allExams, setAllExams] = useState<ExamSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -222,8 +238,8 @@ export default function ExamPathwayStudio({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {EXAM_PATHWAYS.map((pw) => {
+        <div className={`grid grid-cols-1 ${scopedPathways.length > 1 ? "md:grid-cols-2" : ""} gap-3`}>
+          {scopedPathways.map((pw) => {
             const active = pw.id === currentPathway.id;
             const passedCnt = pw.stages.filter((st) => {
               const list = examsByLangLevel[`${pw.languageCode}|${st.levelTag}`] || [];

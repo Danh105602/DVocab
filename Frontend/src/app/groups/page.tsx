@@ -4,13 +4,15 @@ import GroupsHub from "@/components/GroupsHub";
 import { useDVocab } from "@/context/DVocabContext";
 
 export default function GroupsPage() {
-  const { user, allDecks, navigateToDeck, refreshProgress } = useDVocab();
+  const { user, selectedLanguage, scopedDecks, navigateToDeck, refreshProgress } = useDVocab();
+  const activeLang = selectedLanguage || user?.activeLanguageCode || "en";
 
   return (
     <GroupsHub
-      activeLanguage="all"
+      key={activeLang}
+      activeLanguage={activeLang}
       currentUser={user}
-      availableDecks={allDecks}
+      availableDecks={scopedDecks}
       onOpenDeck={(deckId, startMode) => navigateToDeck(deckId, startMode ?? null)}
       onStreakUpdated={refreshProgress}
     />

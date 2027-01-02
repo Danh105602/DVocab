@@ -49,15 +49,21 @@ function isExactMatch(entry: DictionaryEntryDto, q: string): boolean {
 }
 
 export default function DictionaryStudio() {
-  const { refreshProgress } = useDVocab();
+  const { refreshProgress, selectedLanguage } = useDVocab();
   const [query, setQuery] = useState("");
-  const [lang, setLang] = useState<"all" | LanguageCode>("all");
+  const [lang, setLang] = useState<"all" | LanguageCode>(selectedLanguage || "all");
   const [entries, setEntries] = useState<DictionaryEntryDto[]>([]);
   const [selected, setSelected] = useState<DictionaryEntryDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const reqSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (selectedLanguage) {
+      setLang(selectedLanguage);
+    }
+  }, [selectedLanguage]);
 
   const runSearch = useCallback(async (q: string, l: "all" | LanguageCode) => {
     const seq = ++reqSeqRef.current;
@@ -106,7 +112,7 @@ export default function DictionaryStudio() {
         <div className="flex items-center gap-2">
           <BookA className="w-6 h-6 text-[#7aa2f7]" />
           <h1 className="text-2xl font-bold text-[#7aa2f7]">
-            Từ điển đa ngôn ngữ siêu tốc (50.000+ từ)
+            Từ điển siêu tốc {selectedLanguage ? LANG_META[selectedLanguage].name : "4 ngôn ngữ"} (82.000+ từ)
           </h1>
         </div>
         <p className="text-sm text-zinc-400 mt-1">
@@ -151,7 +157,10 @@ export default function DictionaryStudio() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {(["all", "en", "zh", "ko", "de"] as const).map((code) => (
+          {(selectedLanguage
+            ? ([selectedLanguage, "all"] as const)
+            : (["all", "en", "zh", "ko", "de"] as const)
+          ).map((code) => (
             <button
               key={code}
               type="button"
@@ -163,7 +172,7 @@ export default function DictionaryStudio() {
               }`}
             >
               {code !== "all" && <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />}
-              <span>{code === "all" ? "Tất cả 4 ngôn ngữ" : LANG_META[code].name}</span>
+              <span>{code === "all" ? "Tất cả 4 ngôn ngữ" : `Chỉ ${LANG_META[code].name}`}</span>
             </button>
           ))}
         </div>
@@ -174,13 +183,15 @@ export default function DictionaryStudio() {
         <span className="text-zinc-500 flex items-center gap-1 mr-1">
           <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Tra nhanh:
         </span>
-        {QUICK_LOOKUPS.map((item) => (
+        {QUICK_LOOKUPS.filter(
+          (item) => !selectedLanguage || item.lang === "all" || item.lang === selectedLanguage
+        ).map((item) => (
           <button
             key={item.label}
             type="button"
             onClick={() => {
               setQuery(item.label);
-              setLang(item.lang);
+              setLang(selectedLanguage && item.lang === "all" ? selectedLanguage : item.lang);
             }}
             className="px-2.5 py-1 rounded-lg bg-[#1e1f24] hover:bg-[#272a34] border border-[#2c2e36] text-zinc-300 hover:text-white cursor-pointer"
           >

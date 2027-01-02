@@ -18,7 +18,8 @@ import { GRAMMAR_CATALOG, type GrammarLesson } from "@/data/grammarCatalog";
 import { speakText } from "@/lib/speech";
 import { recordMistake } from "@/lib/mistakes";
 import { api } from "@/lib/api";
-import type { LanguageCode } from "@/lib/types";
+import { useDVocab } from "@/context/DVocabContext";
+import { LANG_META, type LanguageCode } from "@/lib/types";
 
 interface Props {
   initialLanguage?: LanguageCode;
@@ -40,6 +41,7 @@ export default function GrammarLibrary({
   initialLevel,
   onStreakUpdated,
 }: Props) {
+  const { selectedLanguage } = useDVocab();
   const [selectedLang, setSelectedLang] = useState<LanguageCode>(initialLanguage);
   const [selectedLevel, setSelectedLevel] = useState<string>(initialLevel || "ALL");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -193,7 +195,7 @@ export default function GrammarLibrary({
         <div>
           <h1 className="text-2xl font-bold text-[#7aa2f7] flex items-center gap-2.5">
             <BookMarked className="w-6 h-6 shrink-0" />
-            Thư viện Ngữ pháp Toàn diện ({GRAMMAR_CATALOG.length} chuyên đề · 4 Ngôn ngữ)
+            Thư viện Ngữ pháp {selectedLanguage ? `${LANG_META[selectedLang].name} (${lessonsForLang.length} chuyên đề)` : `Toàn diện (${GRAMMAR_CATALOG.length} chuyên đề · 4 Ngôn ngữ)`}
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
             Đầy đủ lộ trình từ nhập môn đến thành thạo (A1→C2 · HSK 1→6+ · TOPIK 1→6 · Goethe A1→C2) với công thức, bảng quy tắc, cảnh báo lỗi sai, ví dụ giọng đọc chuẩn và bài tập kiểm tra.
@@ -216,33 +218,35 @@ export default function GrammarLibrary({
         </div>
       </div>
 
-      {/* 4 Language Tabs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {LANGS.map((l) => {
-          const active = selectedLang === l.code;
-          const total = GRAMMAR_CATALOG.filter((g) => g.languageCode === l.code).length;
-          return (
-            <button
-              key={l.code}
-              type="button"
-              onClick={() => switchLang(l.code)}
-              className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
-                active
-                  ? "bg-[#243451] border-[#4b7bec] text-white"
-                  : "bg-[#1e1f24] border-[#2c2e36] text-zinc-300 hover:border-[#4b6cb7]"
-              }`}
-            >
-              <FlagIcon code={l.code} className="w-7 h-5 rounded-[3px] shrink-0" />
-              <div className="min-w-0">
-                <div className="font-bold text-sm truncate">{l.name}</div>
-                <div className="text-[11px] text-zinc-400 truncate">
-                  {l.cert} · {total} bài
+      {/* 4 Language Tabs (only shown when no workspace language is locked) */}
+      {!selectedLanguage && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {LANGS.map((l) => {
+            const active = selectedLang === l.code;
+            const total = GRAMMAR_CATALOG.filter((g) => g.languageCode === l.code).length;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => switchLang(l.code)}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+                  active
+                    ? "bg-[#243451] border-[#4b7bec] text-white"
+                    : "bg-[#1e1f24] border-[#2c2e36] text-zinc-300 hover:border-[#4b6cb7]"
+                }`}
+              >
+                <FlagIcon code={l.code} className="w-7 h-5 rounded-[3px] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-bold text-sm truncate">{l.name}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">
+                    {l.cert} · {total} bài
+                  </div>
                 </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filter Bar: Search + Level Tabs + Category Filter */}
       <div className="p-4 rounded-2xl bg-[#1e1f24] border border-[#2c2e36] space-y-3">

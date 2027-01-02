@@ -6,12 +6,14 @@ import { useDVocab } from "@/context/DVocabContext";
 
 export default function RoadmapPage() {
   const router = useRouter();
-  const { user, allDecks, srsDashboard, navigateToDeck, startGlobalSrs } = useDVocab();
+  const { user, selectedLanguage, scopedDecks, srsDashboard, navigateToDeck, startGlobalSrs } = useDVocab();
+  const activeLang = selectedLanguage || user?.activeLanguageCode || "en";
 
   return (
     <RoadmapHub
-      initialLanguage={user?.activeLanguageCode || "en"}
-      allDecks={allDecks}
+      key={activeLang}
+      initialLanguage={activeLang}
+      allDecks={scopedDecks}
       srsDashboard={srsDashboard}
       onOpenDeck={(deckId, startMode) => navigateToDeck(deckId, startMode ?? null)}
       onOpenReading={(lang) => router.push(`/reading?lang=${lang}`)}

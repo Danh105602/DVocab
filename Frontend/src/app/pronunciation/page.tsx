@@ -5,15 +5,16 @@ import SkillPracticeHub from "@/components/SkillPracticeHub";
 import { useDVocab } from "@/context/DVocabContext";
 
 export default function PronunciationPage() {
-  const { user, allDecks, navigateToDeck } = useDVocab();
+  const { user, selectedLanguage, scopedDecks, navigateToDeck } = useDVocab();
+  const activeLang = selectedLanguage || user?.activeLanguageCode || "en";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" key={activeLang}>
       <PhonemeTrainer />
       <SkillPracticeHub
         variant="pronunciation_writing"
-        allDecks={allDecks}
-        initialLanguage={user?.activeLanguageCode || "zh"}
+        allDecks={scopedDecks}
+        initialLanguage={activeLang}
         onOpenDeck={(deckId, mode) => navigateToDeck(deckId, mode)}
       />
     </div>

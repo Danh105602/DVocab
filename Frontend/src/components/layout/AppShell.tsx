@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import TopHeader from "@/components/layout/TopHeader";
+import LanguageOnboardingGate from "@/components/layout/LanguageOnboardingGate";
 import CreateDeckModal from "@/components/CreateDeckModal";
 import SmartImportModal from "@/components/SmartImportModal";
 import AuthModal from "@/components/AuthModal";
@@ -22,6 +23,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const {
     user,
     setUser,
+    selectedLanguage,
+    languageReady,
+    selectLanguage,
     apiError,
     oauthToast,
     loading,
@@ -36,6 +40,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
     closeAuth,
     navigateToDeck,
   } = useDVocab();
+
+  const segments = pathname.split("/").filter(Boolean);
+  const urlLang = segments[0] === "vocabulary" && isLanguageCode(segments[1]) ? segments[1] : null;
+
+  // Auto-sync global workspace language when landing directly on /vocabulary/[lang]/...
+  useEffect(() => {
+    if (urlLang && urlLang !== selectedLanguage) {
+      selectLanguage(urlLang, false);
+    }
+  }, [urlLang, selectedLanguage, selectLanguage]);
 
   const isAuthenticated = Boolean(user && !user.isGuestDemo);
 
@@ -66,8 +80,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const segments = pathname.split("/").filter(Boolean);
-  const urlLang = segments[0] === "vocabulary" && isLanguageCode(segments[1]) ? segments[1] : null;
+  // Focused Language Gate: user picks ONE study language first before entering the workspace!
+  if (languageReady && !selectedLanguage && !urlLang) {
+    return <LanguageOnboardingGate />;
+  }
+
   const isAiChatPage = pathname === "/ai-chat" || pathname.startsWith("/ai-chat/");
 
   return (
@@ -140,7 +157,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       {!isAiChatPage && (
         <FloatingAiTutor
-          activeLanguage={urlLang || user?.activeLanguageCode || "en"}
+          activeLanguage={urlLang || selectedLanguage || user?.activeLanguageCode || "en"}
           onOpenFullStudio={() => router.push("/ai-chat")}
           onStreakUpdated={refreshProgress}
         />

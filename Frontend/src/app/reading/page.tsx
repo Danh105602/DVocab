@@ -8,11 +8,11 @@ import { isLanguageCode } from "@/lib/routes";
 
 function ReadingPageInner() {
   const searchParams = useSearchParams();
-  const { refreshProgress } = useDVocab();
+  const { refreshProgress, selectedLanguage } = useDVocab();
   const langParam = searchParams.get("lang");
-  const activeLanguage = isLanguageCode(langParam) ? langParam : "all";
+  const activeLanguage = isLanguageCode(langParam) ? langParam : selectedLanguage || "en";
 
-  return <ReadingCenter activeLanguage={activeLanguage} onStreakUpdated={refreshProgress} />;
+  return <ReadingCenter key={activeLanguage} activeLanguage={activeLanguage} onStreakUpdated={refreshProgress} />;
 }
 
 export default function ReadingPage() {

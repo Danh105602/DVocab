@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Volume2, Mic, CheckCircle2, Sparkles, AudioLines, CaseSensitive } from "lucide-react";
 import FlagIcon from "@/components/FlagIcon";
 import { speakText } from "@/lib/speech";
+import { useDVocab } from "@/context/DVocabContext";
 import { PHONEME_CATALOG, type PhonemeItem } from "@/data/phonemeCatalog";
 import { LANG_META, type LanguageCode } from "@/lib/types";
 
@@ -39,12 +40,25 @@ function scoreSpoken(spoken: string, target: string, lang: LanguageCode): number
 }
 
 export default function PhonemeTrainer() {
-  const [lang, setLang] = useState<LanguageCode>("en");
-  const [selectedId, setSelectedId] = useState<string>(PHONEME_CATALOG.en[0].id);
+  const { selectedLanguage } = useDVocab();
+  const [lang, setLang] = useState<LanguageCode>(selectedLanguage || "en");
+  const [selectedId, setSelectedId] = useState<string>(
+    () => PHONEME_CATALOG[selectedLanguage || "en"][0].id
+  );
   const [recording, setRecording] = useState(false);
   const [spoken, setSpoken] = useState("");
   const [score, setScore] = useState<number | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedLanguage && selectedLanguage !== lang) {
+      setLang(selectedLanguage);
+      setSelectedId(PHONEME_CATALOG[selectedLanguage][0].id);
+      setSpoken("");
+      setScore(null);
+      setMicError(null);
+    }
+  }, [selectedLanguage, lang]);
 
   const list = PHONEME_CATALOG[lang];
   const active: PhonemeItem = useMemo(
@@ -124,23 +138,30 @@ export default function PhonemeTrainer() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {LANGUAGES.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => selectLang(code)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                lang === code
-                  ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
-                  : "bg-[#14161c] text-zinc-300 border-[#2b2e3a] hover:border-[#4b6cb7]"
-              }`}
-            >
-              <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
-              <span>{LANG_META[code].name}</span>
-            </button>
-          ))}
-        </div>
+        {selectedLanguage ? (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border bg-[#243451] text-[#93b8fa] border-[#3d5b8c]">
+            <FlagIcon code={lang} className="w-4 h-3 rounded-[2px]" />
+            <span>{LANG_META[lang].name} · {list.length} âm vị</span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {LANGUAGES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => selectLang(code)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                  lang === code
+                    ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
+                    : "bg-[#14161c] text-zinc-300 border-[#2b2e3a] hover:border-[#4b6cb7]"
+                }`}
+              >
+                <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
+                <span>{LANG_META[code].name}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

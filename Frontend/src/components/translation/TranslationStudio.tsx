@@ -22,11 +22,19 @@ import { LANG_META, type GradeTranslationResponse, type LanguageCode } from "@/l
 const LANGUAGES: LanguageCode[] = ["en", "zh", "ko", "de"];
 
 export default function TranslationStudio() {
-  const { refreshProgress } = useDVocab();
+  const { refreshProgress, selectedLanguage } = useDVocab();
 
-  const [lang, setLang] = useState<LanguageCode>("en");
+  const [lang, setLang] = useState<LanguageCode>(selectedLanguage || "en");
   const [direction, setDirection] = useState<"vi_to_target" | "target_to_vi">("vi_to_target");
-  const [articleId, setArticleId] = useState<string>(TRANSLATION_ARTICLES[0].id);
+  const [articleId, setArticleId] = useState<string>(
+    () => TRANSLATION_ARTICLES.find((a) => a.languageCode === (selectedLanguage || "en"))?.id || TRANSLATION_ARTICLES[0].id
+  );
+
+  useEffect(() => {
+    if (selectedLanguage && selectedLanguage !== lang) {
+      setLang(selectedLanguage);
+    }
+  }, [selectedLanguage, lang]);
   const [sentenceIdx, setSentenceIdx] = useState(0);
   const [draft, setDraft] = useState("");
   const [grading, setGrading] = useState(false);
@@ -121,24 +129,31 @@ export default function TranslationStudio() {
         </button>
       </div>
 
-      {/* 4-Language Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {LANGUAGES.map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setLang(code)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-              lang === code
-                ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
-                : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
-            }`}
-          >
-            <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
-            <span>{LANG_META[code].name}</span>
-          </button>
-        ))}
-      </div>
+      {/* Active Language Indicator (or 4-Language Tabs when unscoped) */}
+      {selectedLanguage ? (
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#243451] text-[#93b8fa] border border-[#3d5b8c] text-xs font-semibold">
+          <FlagIcon code={lang} className="w-4 h-3 rounded-[2px]" />
+          <span>{LANG_META[lang].name} · {articlesForLang.length} bài báo song ngữ</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {LANGUAGES.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setLang(code)}
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                lang === code
+                  ? "bg-[#243451] text-[#93b8fa] border-[#3d5b8c]"
+                  : "bg-[#1e1f24] text-zinc-300 border-[#2c2e36] hover:border-zinc-500"
+              }`}
+            >
+              <FlagIcon code={code} className="w-4 h-3 rounded-[2px]" />
+              <span>{LANG_META[code].name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Article Selector */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -31,6 +31,11 @@ interface DVocabContextValue {
   languages: LanguageDto[];
   orderedLanguages: LanguageDto[];
   allDecks: VocabularyDeckSummaryDto[];
+  scopedDecks: VocabularyDeckSummaryDto[];
+  selectedLanguage: LanguageCode | null;
+  languageReady: boolean;
+  selectLanguage: (code: LanguageCode, redirectIfVocab?: boolean) => void;
+  clearSelectedLanguage: () => void;
   srsDashboard: SrsDashboardDto | null;
   pinnedLangs: LanguageCode[];
   togglePin: (code: LanguageCode) => void;
@@ -67,6 +72,8 @@ export function DVocabProvider({ children }: { children: ReactNode }) {
   const [streak, setStreak] = useState<StreakSummaryDto | null>(null);
   const [languages, setLanguages] = useState<LanguageDto[]>([]);
   const [allDecks, setAllDecks] = useState<VocabularyDeckSummaryDto[]>([]);
+  const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode | null>(null);
+  const [languageReady, setLanguageReady] = useState(false);
   const [srsDashboard, setSrsDashboard] = useState<SrsDashboardDto | null>(null);
   const [pinnedLangs, setPinnedLangs] = useState<LanguageCode[]>([]);
   const [mistakeCount, setMistakeCount] = useState(0);
@@ -109,13 +116,22 @@ export function DVocabProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      // Restore pinned languages
+      // Restore pinned languages & focused study language
       try {
         const savedPins = JSON.parse(localStorage.getItem("dvocab_pinned_langs") || "[]");
         if (Array.isArray(savedPins)) setPinnedLangs(savedPins);
       } catch {
         // ignore
       }
+      try {
+        const savedLang = localStorage.getItem("dvocab_focus_lang_v1");
+        if (savedLang === "en" || savedLang === "zh" || savedLang === "ko" || savedLang === "de") {
+          setSelectedLanguage(savedLang);
+        }
+      } catch {
+        // ignore
+      }
+      setLanguageReady(true);
 
       // Capture OAuth 2.0 callback token from URL fragment (#oauth_token=...) or error query (?authError=...)
       const hash = window.location.hash;
@@ -204,6 +220,38 @@ export function DVocabProvider({ children }: { children: ReactNode }) {
     router.push("/srs");
   }, [router]);
 
+  const selectLanguage = useCallback(
+    (code: LanguageCode, redirectIfVocab = false) => {
+      setSelectedLanguage(code);
+      try {
+        localStorage.setItem("dvocab_focus_lang_v1", code);
+      } catch {
+        // ignore
+      }
+      if (redirectIfVocab && typeof window !== "undefined") {
+        const p = window.location.pathname;
+        if (p === "/" || p === "/vocabulary" || p.startsWith("/vocabulary/")) {
+          router.push(`/vocabulary/${code}`);
+        }
+      }
+    },
+    [router]
+  );
+
+  const clearSelectedLanguage = useCallback(() => {
+    setSelectedLanguage(null);
+    try {
+      localStorage.removeItem("dvocab_focus_lang_v1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const scopedDecks = useMemo(() => {
+    if (!selectedLanguage) return allDecks;
+    return allDecks.filter((d) => d.languageCode === selectedLanguage);
+  }, [allDecks, selectedLanguage]);
+
   const orderedLanguages = useMemo(() => {
     const map = new Map(languages.map((l) => [l.code, l]));
     const base = LANGUAGE_ORDER.map((c) => map.get(c)).filter(Boolean) as LanguageDto[];
@@ -221,6 +269,11 @@ export function DVocabProvider({ children }: { children: ReactNode }) {
       languages,
       orderedLanguages,
       allDecks,
+      scopedDecks,
+      selectedLanguage,
+      languageReady,
+      selectLanguage,
+      clearSelectedLanguage,
       srsDashboard,
       pinnedLangs,
       togglePin,
@@ -250,6 +303,11 @@ export function DVocabProvider({ children }: { children: ReactNode }) {
       languages,
       orderedLanguages,
       allDecks,
+      scopedDecks,
+      selectedLanguage,
+      languageReady,
+      selectLanguage,
+      clearSelectedLanguage,
       srsDashboard,
       pinnedLangs,
       togglePin,

@@ -15,9 +15,10 @@ import {
 import FlagIcon from "@/components/FlagIcon";
 import { api } from "@/lib/api";
 import { loadMistakes } from "@/lib/mistakes";
-import type { AnalyticsOverviewDto } from "@/lib/types";
+import { LANG_META, type AnalyticsOverviewDto, type LanguageCode } from "@/lib/types";
 
 interface Props {
+  activeLanguage?: LanguageCode;
   onNavigate: (section: "roleplay" | "grammar" | "mistakes" | "exams" | "store") => void;
 }
 
@@ -29,7 +30,7 @@ const HEAT_COLORS = [
   "bg-emerald-400",
 ];
 
-export default function AnalyticsDashboard({ onNavigate }: Props) {
+export default function AnalyticsDashboard({ activeLanguage, onNavigate }: Props) {
   const [data, setData] = useState<AnalyticsOverviewDto | null>(null);
   const [mistakeCount, setMistakeCount] = useState(0);
 
@@ -67,7 +68,9 @@ export default function AnalyticsDashboard({ onNavigate }: Props) {
         >
           <Bot className="w-5 h-5 text-[#8ab4f8] mb-2" />
           <div className="font-bold text-white text-sm group-hover:text-[#93b8fa]">AI Hội thoại Nhập vai</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">Luyện nói tình huống 4 ngôn ngữ</div>
+          <div className="text-[11px] text-zinc-400 mt-0.5">
+            {activeLanguage ? `Luyện nói tình huống ${LANG_META[activeLanguage].name}` : "Luyện nói tình huống 4 ngôn ngữ"}
+          </div>
         </button>
 
         <button
@@ -77,7 +80,9 @@ export default function AnalyticsDashboard({ onNavigate }: Props) {
         >
           <BookMarked className="w-5 h-5 text-emerald-400 mb-2" />
           <div className="font-bold text-white text-sm group-hover:text-[#93b8fa]">Thư viện Ngữ pháp</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">24 chủ điểm chuẩn A1→C2 / HSK / TOPIK</div>
+          <div className="text-[11px] text-zinc-400 mt-0.5">
+            {activeLanguage ? `Chuyên đề ngữ pháp chuẩn ${LANG_META[activeLanguage].name}` : "Chủ điểm chuẩn A1→C2 / HSK / TOPIK"}
+          </div>
         </button>
 
         <button
@@ -211,44 +216,55 @@ export default function AnalyticsDashboard({ onNavigate }: Props) {
       </div>
 
       {/* Certification Band Predictor */}
-      <div className="p-5 rounded-2xl bg-[#1e1f24] border border-[#2c2e36] space-y-3.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-400" /> Dự đoán Trình độ Chứng chỉ Quốc tế
-          </h3>
-          <button
-            type="button"
-            onClick={() => onNavigate("exams")}
-            className="text-xs text-[#8ab4f8] hover:underline font-semibold cursor-pointer"
-          >
-            Vào Phòng thi nâng hạng →
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {data.certEstimates.map((c) => (
-            <div key={c.languageCode} className="p-3.5 rounded-xl bg-[#1a1b20] border border-[#2c2e36] space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FlagIcon code={c.languageCode} className="w-5 h-3.5 rounded-[2px]" />
-                  <span className="text-xs font-bold text-white">{c.certName}</span>
-                </div>
-              </div>
-              <div className="text-base font-extrabold text-[#7aa2f7]">{c.estimatedTier}</div>
-              <div className="h-1.5 w-full rounded-full bg-[#141518] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#3b66f5] to-emerald-400"
-                  style={{ width: `${c.readinessPercent}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Sẵn sàng: {c.readinessPercent}%</span>
-                <span>{c.avgExamScore > 0 ? `TB thi: ${c.avgExamScore}%` : `${c.masteredWords} từ thuộc`}</span>
-              </div>
+      {(() => {
+        const visibleCerts = activeLanguage
+          ? data.certEstimates.filter((c) => c.languageCode === activeLanguage)
+          : data.certEstimates;
+        if (visibleCerts.length === 0) return null;
+        return (
+          <div className="p-5 rounded-2xl bg-[#1e1f24] border border-[#2c2e36] space-y-3.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Award className="w-4 h-4 text-amber-400" />
+                {activeLanguage
+                  ? `Dự đoán Trình độ Chứng chỉ ${LANG_META[activeLanguage].name}`
+                  : "Dự đoán Trình độ Chứng chỉ Quốc tế"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => onNavigate("exams")}
+                className="text-xs text-[#8ab4f8] hover:underline font-semibold cursor-pointer"
+              >
+                Vào Phòng thi nâng hạng →
+              </button>
             </div>
-          ))}
-        </div>
-      </div>
+
+            <div className={`grid grid-cols-1 ${visibleCerts.length > 1 ? "sm:grid-cols-2 lg:grid-cols-4" : ""} gap-3`}>
+              {visibleCerts.map((c) => (
+                <div key={c.languageCode} className="p-3.5 rounded-xl bg-[#1a1b20] border border-[#2c2e36] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FlagIcon code={c.languageCode} className="w-5 h-3.5 rounded-[2px]" />
+                      <span className="text-xs font-bold text-white">{c.certName}</span>
+                    </div>
+                  </div>
+                  <div className="text-base font-extrabold text-[#7aa2f7]">{c.estimatedTier}</div>
+                  <div className="h-1.5 w-full rounded-full bg-[#141518] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#3b66f5] to-emerald-400"
+                      style={{ width: `${c.readinessPercent}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                    <span>Sẵn sàng: {c.readinessPercent}%</span>
+                    <span>{c.avgExamScore > 0 ? `TB thi: ${c.avgExamScore}%` : `${c.masteredWords} từ thuộc`}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

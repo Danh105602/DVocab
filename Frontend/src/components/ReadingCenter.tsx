@@ -367,49 +367,51 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
         </p>
       </div>
 
-      {/* ==================== STEP 1: LANGUAGE SELECTOR ==================== */}
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <span className="w-[3px] h-4 rounded-full bg-amber-400" />
-          <h2 className="text-sm font-bold text-white">Bước 1 · Chọn ngôn ngữ đọc hiểu</h2>
-        </div>
+      {/* ==================== STEP 1: LANGUAGE SELECTOR (hidden when workspace language is focused) ==================== */}
+      {activeLanguage === "all" && (
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+            <h2 className="text-sm font-bold text-white">Bước 1 · Chọn ngôn ngữ đọc hiểu</h2>
+          </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {LANGUAGES.map((lang) => {
-            const active = lang.code === selectedLang;
-            const count = allPassages.filter((p) => p.languageCode === lang.code).length;
-            return (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => switchLanguage(lang.code)}
-                className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
-                  active
-                    ? "bg-[#243451] border-[#4b6cb7]"
-                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
-                }`}
-              >
-                <FlagIcon code={lang.code} className="w-8 h-5 rounded-[3px] shrink-0" />
-                <div className="min-w-0">
-                  <div className={`text-sm font-bold truncate ${active ? "text-[#8ab4f8]" : "text-white"}`}>
-                    {lang.name}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {LANGUAGES.map((lang) => {
+              const active = lang.code === selectedLang;
+              const count = allPassages.filter((p) => p.languageCode === lang.code).length;
+              return (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => switchLanguage(lang.code)}
+                  className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#243451] border-[#4b6cb7]"
+                      : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                  }`}
+                >
+                  <FlagIcon code={lang.code} className="w-8 h-5 rounded-[3px] shrink-0" />
+                  <div className="min-w-0">
+                    <div className={`text-sm font-bold truncate ${active ? "text-[#8ab4f8]" : "text-white"}`}>
+                      {lang.name}
+                    </div>
+                    <div className="text-[11px] text-zinc-400 truncate">
+                      {count} bài · {lang.system}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-zinc-400 truncate">
-                    {count} bài · {lang.system}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* ==================== STEP 2: 6-LEVEL TIER SELECTOR ==================== */}
       <section className="space-y-2.5">
         <div className="flex items-center gap-2">
           <span className="w-[3px] h-4 rounded-full bg-amber-400" />
           <h2 className="text-sm font-bold text-white">
-            Bước 2 · Chọn cấp bậc ({langConfig.name})
+            {activeLanguage === "all" ? "Bước 2 · " : ""}Chọn cấp bậc ({langConfig.name} · {langPassages.length} bài đọc)
           </h2>
         </div>
 

@@ -26,7 +26,7 @@ const CATEGORY_ORDER = [
 ];
 
 export default function LanguageFolderView({ lang }: LanguageFolderViewProps) {
-  const { allDecks } = useDVocab();
+  const { allDecks, clearSelectedLanguage } = useDVocab();
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
   const langDecks = useMemo(
@@ -94,12 +94,13 @@ export default function LanguageFolderView({ lang }: LanguageFolderViewProps) {
           </div>
         </div>
 
-        <Link
-          href="/vocabulary"
-          className="px-3.5 py-2 rounded-lg bg-[#1e1f24] hover:bg-[#272931] border border-[#2c2e36] text-xs font-semibold text-zinc-200"
+        <button
+          type="button"
+          onClick={clearSelectedLanguage}
+          className="px-3.5 py-2 rounded-lg bg-[#1e1f24] hover:bg-[#272931] border border-[#2c2e36] text-xs font-semibold text-zinc-200 cursor-pointer"
         >
-          ← Tất cả ngôn ngữ
-        </Link>
+          ← Đổi ngôn ngữ
+        </button>
       </div>
 
       {/* Category Filter Pills (GVocab-style) */}
