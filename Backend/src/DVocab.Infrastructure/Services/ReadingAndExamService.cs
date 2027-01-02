@@ -153,24 +153,26 @@ public class ReadingAndExamService : IReadingAndExamService
                 baseQuery = baseQuery.Where(v => v.SecondaryScript != null && v.SecondaryScript != "");
         }
 
+        var targetTake = Math.Clamp(Math.Max(80, request.QuestionCount + 40), 80, 260);
         var totalWords = await baseQuery.CountAsync();
-        var maxOffset = Math.Max(0, totalWords - 80);
+        var maxOffset = Math.Max(0, totalWords - targetTake);
         var randomOffset = maxOffset > 0 ? Random.Shared.Next(0, maxOffset) : 0;
 
         var pool = await baseQuery
             .OrderBy(v => v.OrderIndex)
             .Skip(randomOffset)
-            .Take(80)
+            .Take(targetTake)
             .ToListAsync();
 
-        if (pool.Count < 6)
+        if (pool.Count < request.QuestionCount)
         {
-            pool = await _db.VocabularyItems
+            var extra = await _db.VocabularyItems
                 .AsNoTracking()
-                .Where(v => v.DeckId == deck.Id)
+                .Where(v => v.Deck!.LanguageCode == lang && v.DeckId != deck.Id)
                 .OrderBy(v => v.OrderIndex)
-                .Take(80)
+                .Take(targetTake)
                 .ToListAsync();
+            pool = pool.Concat(extra).GroupBy(x => x.Word.Trim().ToLowerInvariant()).Select(g => g.First()).ToList();
         }
 
         // Convert pool display words to Traditional Chinese (繁體字) for generated TOCFL mock exams!

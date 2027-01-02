@@ -423,7 +423,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
     [selectedLang]
   );
   const [selectedLevel, setSelectedLevel] = useState<string>(currentTrack.levels[0].tag);
-  const [genCount, setGenCount] = useState<number>(15);
+  const [genCount, setGenCount] = useState<number>(40);
   const [paperSearch, setPaperSearch] = useState("");
   const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
   const [lobbyMode, setLobbyMode] = useState<"mock" | "pathway" | "essay">("mock");
@@ -1312,8 +1312,9 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                   />
                 </div>
 
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-1.5 max-h-[360px] overflow-y-auto pr-1">
                   {questions.map((q, idx) => {
+                    if (sectionFilter !== "all" && q.section !== sectionFilter) return null;
                     const isAns = Boolean(answers[q.id]);
                     const isFlag = flagged.has(q.id);
                     const isCurr = idx === activeIndex;
@@ -1322,7 +1323,7 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
                         key={q.id}
                         type="button"
                         onClick={() => setActiveIndex(idx)}
-                        className={`h-10 rounded-lg text-xs font-bold border transition-all cursor-pointer relative ${
+                        className={`h-9 rounded-lg text-xs font-bold border transition-all cursor-pointer relative ${
                           isCurr
                             ? "bg-[#3b66f5] border-[#7aa2f7] text-white shadow"
                             : isFlag
@@ -1704,9 +1705,12 @@ export default function ExamCenter({ activeLanguage, onStreakUpdated }: Props) {
               onChange={(e) => setGenCount(Number(e.target.value))}
               className="px-3 py-2 rounded-lg bg-[#15161a] border border-[#343844] text-xs font-semibold text-zinc-100"
             >
-              <option value={12}>12 câu (12p)</option>
-              <option value={15}>15 câu (15p)</option>
-              <option value={20}>20 câu (20p)</option>
+              <option value={20}>20 câu (Luyện nhanh)</option>
+              <option value={40}>40 câu (Chuẩn HSK 1 / A1)</option>
+              <option value={60}>60 câu (Chuẩn HSK 2 / B1)</option>
+              <option value={80}>80 câu (Chuẩn IELTS / HSK 3)</option>
+              <option value={100}>100 câu (Chuẩn HSK 4–6 / TOCFL / TOPIK)</option>
+              <option value={200}>200 câu (Chuẩn ETS TOEIC Full 7 Parts)</option>
             </select>
             <button
               type="button"

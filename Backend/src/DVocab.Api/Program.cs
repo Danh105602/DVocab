@@ -108,6 +108,8 @@ app.Lifetime.ApplicationStarted.Register(() =>
             logger.LogInformation("Checking & importing full 4-language vocabulary packs...");
             await JsonPackLoader.ImportJsonPacksAsync(db);
             logger.LogInformation("Vocabulary packs ready.");
+            await ExamCatalog.ExpandOfficialExamsToFullLengthAsync(db);
+            logger.LogInformation("Full-length international mock exams ready.");
         }
         catch (Exception ex)
         {

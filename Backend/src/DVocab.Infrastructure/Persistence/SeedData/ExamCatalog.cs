@@ -359,6 +359,9 @@ public static class ExamCatalog
         return list.Skip(shift).Concat(list.Take(shift)).ToList();
     }
 
+    public static Task ExpandOfficialExamsToFullLengthAsync(DVocabDbContext db)
+        => FullExamExpander.ExpandOfficialExamsToFullLengthAsync(db);
+
     /// <summary>
     /// Builds an extra randomized practice exam for a specific Language & Level
     /// mixing contextual listening, cloze reading, grammar (der/die/das, pinyin), and writing tasks.
@@ -370,7 +373,7 @@ public static class ExamCatalog
         int questionCount = 12)
     {
         var (examType, _, _, passPct, _) = GetCertSpec(languageCode, levelTag);
-        questionCount = Math.Clamp(questionCount, 6, Math.Min(20, pool.Count));
+        questionCount = Math.Clamp(questionCount, 6, Math.Min(200, pool.Count));
 
         var rng = Random.Shared;
         var withExamples = pool.Where(p => !string.IsNullOrWhiteSpace(p.ExamplesJson) && p.ExamplesJson.Length > 10).OrderBy(_ => rng.Next()).ToList();
