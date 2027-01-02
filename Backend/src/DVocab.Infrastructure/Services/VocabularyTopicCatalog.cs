@@ -264,10 +264,66 @@ public static class VocabularyTopicCatalog
         if (key == "thành ngữ")
             return new List<TopicSpec>
             {
-                new("zh-id-effort", "Thành ngữ Học tập & Nỗ lực (成语)", "HSK 4-6", Array.Empty<string>()),
-                new("zh-id-life", "Thành ngữ Đời sống & Trí tuệ (成语)", "HSK 4-6", Array.Empty<string>()),
+                new("zh-id-effort", "Thành ngữ Học tập, Ý chí & Nỗ lực (成语)", "HSK 4-9", Array.Empty<string>()),
+                new("zh-id-wisdom", "Thành ngữ Trí tuệ, Mưu lược & Đạo lý (成语)", "HSK 5-9", Array.Empty<string>()),
+                new("zh-id-nature", "Thành ngữ Thiên nhiên, Phong cảnh & Muôn loài (成语)", "HSK 4-9", Array.Empty<string>()),
+                new("zh-id-life", "Thành ngữ Đời sống & Đối nhân xử thế (成语)", "HSK 4-6", Array.Empty<string>()),
                 new("ko-id-body", "Quán dụng ngữ Bộ phận cơ thể (관용어)", "TOPIK II", Array.Empty<string>()),
                 new("ko-id-proverb", "Tục ngữ Hàn Quốc thông dụng (속담)", "TOPIK II", Array.Empty<string>()),
+            };
+        if (key == "thpt qg")
+            return new List<TopicSpec>
+            {
+                new("thpt-edu", "Giáo dục, Học tập & Định hướng nghề nghiệp", "THPT QG", Array.Empty<string>()),
+                new("thpt-env", "Môi trường, Thiên nhiên & Bảo tồn", "THPT QG", Array.Empty<string>()),
+                new("thpt-tech", "Khoa học, Công nghệ & Đời sống số", "THPT QG", Array.Empty<string>()),
+                new("thpt-soc", "Xã hội, Gia đình & Sức khỏe cộng đồng", "THPT QG", Array.Empty<string>()),
+                new("thpt-culture", "Văn hóa, Lịch sử, Du lịch & Nghệ thuật", "THPT QG", Array.Empty<string>()),
+                new("thpt-life", "Từ vựng Đọc hiểu & Đời sống cốt lõi", "THPT QG", Array.Empty<string>()),
+            };
+        if (key == "chuyên ngành")
+            return new List<TopicSpec>
+            {
+                new("spec-med", "Y học, Dược phẩm & Chăm sóc sức khỏe", "Y tế", Array.Empty<string>()),
+                new("spec-tech", "Công nghệ thông tin, Kỹ thuật & Cơ khí", "STEM", Array.Empty<string>()),
+                new("spec-econ", "Kinh tế học, Tài chính & Thương mại", "Kinh tế", Array.Empty<string>()),
+                new("spec-law", "Pháp lý, Chính trị & Quan hệ quốc tế", "Luật - Chính trị", Array.Empty<string>()),
+                new("spec-sci", "Khoa học tự nhiên (Lý - Hóa - Sinh - Địa)", "Khoa học", Array.Empty<string>()),
+                new("spec-arts", "Nhân văn, Kiến trúc & Nghệ thuật", "Học thuật", Array.Empty<string>()),
+            };
+        if (key == "mở rộng")
+            return new List<TopicSpec>
+            {
+                new("ext-work", "Công sở, Quản trị & Nghề nghiệp hiện đại", "Nâng cao", Array.Empty<string>()),
+                new("ext-travel", "Du lịch, Địa danh & Đô thị thế giới", "Nâng cao", Array.Empty<string>()),
+                new("ext-media", "Báo chí, Văn học & Truyền thông", "Đọc báo", Array.Empty<string>()),
+                new("ext-nature", "Thiên nhiên, Thời tiết & Sinh vật học", "Đọc hiểu", Array.Empty<string>()),
+                new("ext-mind", "Tâm lý, Cảm xúc & Tư duy phản biện", "Nâng cao", Array.Empty<string>()),
+                new("ext-daily", "Từ vựng Giao tiếp & Đời sống mở rộng", "Tổng hợp", Array.Empty<string>()),
+            };
+        if (key == "thương mại")
+            return new List<TopicSpec>
+            {
+                new("zh-biz-trade", "Xuất nhập khẩu, Hợp đồng & Logistics", "BCT Thương mại", Array.Empty<string>()),
+                new("zh-biz-fin", "Tài chính, Kế toán, Thuế & Ngân hàng", "BCT Tài chính", Array.Empty<string>()),
+                new("zh-biz-mkt", "Marketing, Bán hàng & Thị trường", "BCT Kinh doanh", Array.Empty<string>()),
+                new("zh-biz-office", "Quản trị Doanh nghiệp, Nhân sự & Công sở", "BCT Văn phòng", Array.Empty<string>()),
+            };
+        if (key == "khoa học")
+            return new List<TopicSpec>
+            {
+                new("zh-spec-tech", "Công nghệ, Kỹ thuật, Khoa học & Tự nhiên", "Chuyên ngành", Array.Empty<string>()),
+                new("zh-spec-med", "Y học, Dược phẩm & Đông Tây y", "Y tế", Array.Empty<string>()),
+                new("zh-spec-law", "Pháp luật, Hành chính & Chính trị", "Pháp lý", Array.Empty<string>()),
+                new("zh-spec-cult", "Văn hóa, Lịch sử, Triết học & Nghệ thuật Trung Hoa", "Văn hóa", Array.Empty<string>()),
+            };
+        if (key == "báo chí")
+            return new List<TopicSpec>
+            {
+                new("zh-news-soc", "Xã hội, Chính sách, Giáo dục & Đô thị", "Đọc báo", Array.Empty<string>()),
+                new("zh-news-econ", "Kinh tế, Công nghiệp & Phát triển thị trường", "Kinh tế", Array.Empty<string>()),
+                new("zh-news-world", "Quốc tế, Ngoại giao & Toàn cầu hóa", "Thời sự", Array.Empty<string>()),
+                new("zh-news-life", "Văn viết Hiện đại & Đời sống Hán-Việt", "Văn viết", Array.Empty<string>()),
             };
         if (key == "động từ tách")
             return new List<TopicSpec>

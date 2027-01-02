@@ -140,11 +140,24 @@ function enIndefiniteArticle(word) {
   return /^[aeiou]/.test(clean) ? "an " : "a ";
 }
 
+function resolveTopicDomain(topicId) {
+  const t = (topicId || "").toLowerCase();
+  if (/biz|toeic|econ|finance|shopping|trade|mkt/.test(t)) return "business";
+  if (/med|health|psych/.test(t)) return "medical";
+  if (/tech|sci|stem/.test(t)) return "tech";
+  if (/env|eco|nature|weather/.test(t)) return "env";
+  if (/law|pol|soc|world|gov/.test(t)) return "law";
+  if (/edu|school|thpt|ielts-edu|research|acad/.test(t)) return "edu";
+  if (/travel|city|culture|arts|cult|food|hobbies/.test(t)) return "culture";
+  return "general";
+}
+
 function buildEnglishExample(item, glossLow) {
   const w = (item.word || "").trim();
   const wLow = w.toLowerCase();
   const pos = (item.partOfSpeech || "").toLowerCase();
   const nounGloss = looksLikeViNounGloss(glossLow);
+  const domain = resolveTopicDomain(item.meta?.topicId);
 
   // Irregular past-tense verb ONLY when gloss is actually verbal (not a noun gloss!)
   if (EN_IRREGULAR_PAST.has(wLow) && !w.includes(" ") && !nounGloss) {
@@ -172,47 +185,68 @@ function buildEnglishExample(item, glossLow) {
         sentence: `We can ${w} together so everything goes smoothly.`,
         translationVi: `Chúng ta có thể cùng nhau ${glossLow} để mọi việc diễn ra suôn sẻ.`,
       },
+      {
+        sentence: `During the meeting, the team agreed to ${w} right away.`,
+        translationVi: `Trong cuộc họp, cả nhóm đã thống nhất sẽ ${glossLow} ngay lập tức.`,
+      },
     ]);
     return { sentence: v.sentence, reading: "", translationVi: v.translationVi };
   }
 
   if (pos.includes("verb") && !nounGloss) {
-    const v = pickVariant(w, [
-      {
-        sentence: `It is much easier to ${w} when you stay calm and focused.`,
-        translationVi: `Khi giữ bình tĩnh và tập trung, bạn sẽ dễ dàng ${glossLow} hơn nhiều.`,
-      },
-      {
-        sentence: `We decided to ${w} right after finishing lunch.`,
-        translationVi: `Chúng tôi quyết định sẽ ${glossLow} ngay sau khi ăn trưa xong.`,
-      },
-      {
-        sentence: `She always takes enough time to ${w} properly.`,
-        translationVi: `Cô ấy luôn dành đủ thời gian để ${glossLow} thật chu đáo.`,
-      },
-      {
-        sentence: `Try to ${w} whenever you have a good opportunity.`,
-        translationVi: `Hãy cố gắng ${glossLow} bất cứ khi nào có cơ hội thuận lợi.`,
-      },
-    ]);
+    const verbPoolByDomain = {
+      business: [
+        { sentence: `Our department plans to ${w} before the quarterly review.`, translationVi: `Phòng ban của chúng tôi dự định sẽ ${glossLow} trước kỳ đánh giá quý.` },
+        { sentence: `Good managers know when to ${w} to keep projects on track.`, translationVi: `Những nhà quản lý giỏi biết lúc nào cần ${glossLow} để giữ dự án đúng tiến độ.` },
+      ],
+      medical: [
+        { sentence: `Doctors advise patients to ${w} carefully during recovery.`, translationVi: `Bác sĩ khuyên bệnh nhân nên cẩn trọng ${glossLow} trong giai đoạn hồi phục.` },
+      ],
+      tech: [
+        { sentence: `Engineers designed this system to ${w} with high precision.`, translationVi: `Các kỹ sư đã thiết kế hệ thống này để ${glossLow} với độ chính xác cao.` },
+      ],
+      env: [
+        { sentence: `Local communities are working together to ${w} more responsibly.`, translationVi: `Cộng đồng địa phương đang chung tay ${glossLow} một cách có trách nhiệm hơn.` },
+      ],
+      law: [
+        { sentence: `Public institutions have a duty to ${w} fairly and transparently.`, translationVi: `Các cơ quan công quyền có trách nhiệm ${glossLow} một cách công bằng và minh bạch.` },
+      ],
+      edu: [
+        { sentence: `Students are encouraged to ${w} thoughtfully during class discussions.`, translationVi: `Học sinh được khuyến khích ${glossLow} một cách sâu sắc trong các buổi thảo luận.` },
+      ],
+      culture: [
+        { sentence: `Visitors love to ${w} whenever they explore a new neighborhood.`, translationVi: `Du khách rất thích ${glossLow} mỗi khi khám phá một khu phố mới.` },
+      ],
+      general: [
+        { sentence: `In this context, it is important to understand how people ${w}.`, translationVi: `Trong ngữ cảnh này, điều quan trọng là hiểu rõ cách người ta ${glossLow}.` },
+        { sentence: `The article explains the main reasons why someone might ${w}.`, translationVi: `Bài viết giải thích những lý do chính khiến ai đó có thể ${glossLow}.` },
+        { sentence: `During the seminar, we discussed what happens when people ${w}.`, translationVi: `Trong buổi hội thảo, chúng tôi đã thảo luận điều gì xảy ra khi người ta ${glossLow}.` },
+      ],
+    };
+    const pool = [...(verbPoolByDomain[domain] || []), ...verbPoolByDomain.general];
+    const v = pickVariant(w, pool);
     return { sentence: v.sentence, reading: "", translationVi: v.translationVi };
   }
 
   if (pos.includes("adj") && !nounGloss) {
-    const v = pickVariant(w, [
-      {
-        sentence: `Everyone agreed that the whole experience felt truly ${w}.`,
-        translationVi: `Mọi người đều đồng ý rằng trải nghiệm lần này thật sự ${glossLow}.`,
-      },
-      {
-        sentence: `At first glance, the idea seemed remarkably ${w}.`,
-        translationVi: `Thoạt nhìn, ý tưởng này có vẻ ${glossLow} đến bất ngờ.`,
-      },
-      {
-        sentence: `She described the atmosphere there as warm and ${w}.`,
-        translationVi: `Cô ấy miêu tả bầu không khí ở đó rất ấm áp và ${glossLow}.`,
-      },
-    ]);
+    const adjPoolByDomain = {
+      business: [
+        { sentence: `The new business proposal looks remarkably ${w} for our clients.`, translationVi: `Đề xuất kinh doanh mới trông thật sự ${glossLow} đối với khách hàng.` },
+      ],
+      tech: [
+        { sentence: `This updated software solution is far more ${w} than the previous version.`, translationVi: `Giải pháp phần mềm mới cập nhật này ${glossLow} hơn hẳn phiên bản trước.` },
+      ],
+      env: [
+        { sentence: `Experts warned that the regional climate has become increasingly ${w}.`, translationVi: `Các chuyên gia cảnh báo khí hậu khu vực đang ngày càng trở nên ${glossLow}.` },
+      ],
+      general: [
+        { sentence: `Everyone agreed that the whole experience felt truly ${w}.`, translationVi: `Mọi người đều đồng ý rằng trải nghiệm lần này thật sự ${glossLow}.` },
+        { sentence: `At first glance, the idea seemed remarkably ${w}.`, translationVi: `Thoạt nhìn, ý tưởng này có vẻ ${glossLow} đến bất ngờ.` },
+        { sentence: `She described the atmosphere there as calm and ${w}.`, translationVi: `Cô ấy miêu tả bầu không khí ở đó rất dịu nhẹ và ${glossLow}.` },
+      ],
+    };
+    const pool = [...(adjPoolByDomain[domain] || []), ...adjPoolByDomain.general];
+    const v = pickVariant(w, pool);
     return { sentence: v.sentence, reading: "", translationVi: v.translationVi };
   }
 
@@ -243,24 +277,44 @@ function buildEnglishExample(item, glossLow) {
     (wLow.endsWith("s") && !wLow.endsWith("ss") && !wLow.endsWith("us") && !wLow.endsWith("is"));
   const art = isPlural || /^[A-Z]/.test(w) ? "" : enIndefiniteArticle(w);
 
-  const v = pickVariant(w, [
-    {
-      sentence: `I read an interesting article about ${art}${w} this morning.`,
-      translationVi: `Sáng nay tôi vừa đọc một bài viết rất thú vị về ${glossLow}.`,
-    },
-    {
-      sentence: `Could you share a little more about the ${w}?`,
-      translationVi: `Bạn có thể chia sẻ thêm một chút về ${glossLow} được không?`,
-    },
-    {
-      sentence: `During our conversation, she mentioned the ${w} right away.`,
-      translationVi: `Trong lúc trò chuyện, cô ấy đã nhắc ngay tới ${glossLow}.`,
-    },
-    {
-      sentence: `We spent a few minutes discussing the ${w} after class.`,
-      translationVi: `Sau giờ học, chúng tôi đã dành vài phút trao đổi thêm về ${glossLow}.`,
-    },
-  ]);
+  const nounPoolByDomain = {
+    business: [
+      { sentence: `During the quarterly briefing, the team reviewed the ${w} in detail.`, translationVi: `Trong buổi họp giao ban quý, cả nhóm đã xem xét kỹ lưỡng về ${glossLow}.` },
+      { sentence: `Understanding ${art}${w} helps companies make smarter decisions.`, translationVi: `Hiểu rõ về ${glossLow} giúp doanh nghiệp đưa ra quyết định sáng suốt hơn.` },
+    ],
+    medical: [
+      { sentence: `The specialist explained the role of ${art}${w} during the health seminar.`, translationVi: `Bác sĩ chuyên khoa đã giải thích vai trò của ${glossLow} trong buổi hội thảo y tế.` },
+      { sentence: `Medical researchers are studying how ${art}${w} affects long-term well-being.`, translationVi: `Các nhà nghiên cứu y học đang tìm hiểu ${glossLow} ảnh hưởng thế nào đến sức khỏe lâu dài.` },
+    ],
+    tech: [
+      { sentence: `Modern engineers rely heavily on ${art}${w} to improve system reliability.`, translationVi: `Các kỹ sư hiện đại phụ thuộc rất nhiều vào ${glossLow} để nâng cao độ ổn định của hệ thống.` },
+      { sentence: `The laboratory just published new findings regarding the ${w}.`, translationVi: `Phòng thí nghiệm vừa công bố phát hiện mới liên quan đến ${glossLow}.` },
+    ],
+    env: [
+      { sentence: `Environmental reports often highlight the impact of the ${w} on ecosystems.`, translationVi: `Các báo cáo môi trường thường nhấn mạnh tác động của ${glossLow} lên hệ sinh thái.` },
+      { sentence: `Protecting local biodiversity requires close attention to ${art}${w}.`, translationVi: `Bảo vệ đa dạng sinh học địa phương đòi hỏi sự quan tâm sát sao tới ${glossLow}.` },
+    ],
+    law: [
+      { sentence: `The committee carefully reviewed public policies related to the ${w}.`, translationVi: `Ủy ban đã rà soát kỹ các chính sách công liên quan đến ${glossLow}.` },
+      { sentence: `Citizens debated the fairness of the new rules on ${art}${w}.`, translationVi: `Người dân đã thảo luận sôi nổi về tính công bằng của quy định mới đối với ${glossLow}.` },
+    ],
+    edu: [
+      { sentence: `Our professor gave a clear lecture on ${art}${w} this morning.`, translationVi: `Sáng nay giáo sư của chúng tôi đã có bài giảng rất dễ hiểu về ${glossLow}.` },
+      { sentence: `Students analyzed real-world examples of the ${w} for their essay.`, translationVi: `Sinh viên đã phân tích các ví dụ thực tế về ${glossLow} cho bài tiểu luận của mình.` },
+    ],
+    culture: [
+      { sentence: `Travelers visiting the region are often fascinated by the local ${w}.`, translationVi: `Du khách ghé thăm vùng này thường rất ấn tượng với ${glossLow} của địa phương.` },
+      { sentence: `The cultural exhibition featured a fascinating section about ${art}${w}.`, translationVi: `Triển lãm văn hóa có hẳn một khu vực rất cuốn hút giới thiệu về ${glossLow}.` },
+    ],
+    general: [
+      { sentence: `I read an interesting article about ${art}${w} this morning.`, translationVi: `Sáng nay tôi vừa đọc một bài viết rất thú vị về ${glossLow}.` },
+      { sentence: `Could you share a little more about the ${w}?`, translationVi: `Bạn có thể chia sẻ thêm một chút về ${glossLow} được không?` },
+      { sentence: `During our conversation, she mentioned the ${w} right away.`, translationVi: `Trong lúc trò chuyện, cô ấy đã nhắc ngay tới ${glossLow}.` },
+    ],
+  };
+
+  const pool = nounPoolByDomain[domain] || nounPoolByDomain.general;
+  const v = pickVariant(w, pool);
   return { sentence: v.sentence, reading: "", translationVi: v.translationVi };
 }
 
@@ -269,46 +323,90 @@ function buildChineseExample(item, glossLow) {
   const py = (item.phonetic || "").trim();
   const pos = (item.partOfSpeech || "").toLowerCase();
   const nounGloss = looksLikeViNounGloss(glossLow);
+  const tid = (item.meta?.topicId || "").toLowerCase();
+  const domain = resolveTopicDomain(tid);
 
   if (pos.includes("成语") || pos.includes("idiom")) {
-    const v = pickVariant(w, [
+    if (tid === "zh-id-effort") {
+      return pickVariant(w, [
+        {
+          sentence: `老师常用“${w}”来鼓励大家在学习中保持恒心。`,
+          reading: py ? `Lǎoshī cháng yòng "${py}" lái gǔlì dàjiā zài xuéxí zhōng bǎochí héngxīn.` : "",
+          translationVi: `Thầy cô thường dùng thành ngữ “${glossLow}” để khích lệ mọi người giữ vững kiên trì trong học tập.`,
+        },
+        {
+          sentence: `只要秉持“${w}”的精神，再难的目标也能逐步实现。`,
+          reading: py ? `Zhǐyào bǐngchí "${py}" de jīngshén, zài nán de mùbiāo yě néng zhúbù shíxiàn.` : "",
+          translationVi: `Chỉ cần giữ vững tinh thần “${glossLow}”, mục tiêu khó đến đâu cũng có thể từng bước đạt được.`,
+        },
+      ]);
+    }
+    if (tid === "zh-id-wisdom") {
+      return pickVariant(w, [
+        {
+          sentence: `面对复杂的局面，古人留下的“${w}”依然发人深省。`,
+          reading: py ? `Miànduì fùzá de júmiàn, gǔrén liúxià de "${py}" yīrán fārén shēnxǐng.` : "",
+          translationVi: `Trước tình thế phức tạp, câu thành ngữ “${glossLow}” người xưa để lại vẫn vô cùng sâu sắc.`,
+        },
+        {
+          sentence: `他在演讲中巧妙引用了“${w}”，赢得了全场掌声。`,
+          reading: py ? `Tā zài yǎnjiǎng zhōng qiǎomiào yǐnyòngle "${py}", yíngdéle quánchǎng zhǎngshēng.` : "",
+          translationVi: `Anh ấy đã khéo léo trích dẫn câu “${glossLow}” trong bài diễn thuyết và nhận được tràng pháo tay vang dội.`,
+        },
+      ]);
+    }
+    if (tid === "zh-id-nature") {
+      return pickVariant(w, [
+        {
+          sentence: `站在这里远眺眼前的景色，让人不由得想起“${w}”。`,
+          reading: py ? `Zhàn zài zhèlǐ yuǎntiào yǎnqián de jǐngsè, ràng rén bùyóude xiǎngqǐ "${py}".` : "",
+          translationVi: `Đứng đây phóng tầm mắt nhìn cảnh sắc trước mặt, ai cũng bất giác nghĩ ngay đến câu “${glossLow}”.`,
+        },
+        {
+          sentence: `作家在游记里用“${w}”生动描绘了大自然的魅力。`,
+          reading: py ? `Zuòjiā zài yóujì lǐ yòng "${py}" shēngdòng miáohuìle dàzìrán de mèilì.` : "",
+          translationVi: `Nhà văn đã dùng cụm “${glossLow}” trong bài ký sự để khắc họa sống động vẻ đẹp thiên nhiên.`,
+        },
+      ]);
+    }
+    return pickVariant(w, [
       {
-        sentence: `爷爷常常用“${w}”这句话来勉励我们。`,
-        reading: py ? `Yéye chángcháng yòng "${py}" zhè jù huà lái miǎnlì wǒmen.` : "",
-        translationVi: `Ông tôi thường dùng thành ngữ “${glossLow}” để nhắn nhủ và động viên chúng tôi.`,
+        sentence: `老师在成语课上生动讲解了“${w}”的典故与用法。`,
+        reading: py ? `Lǎoshī zài chéngyǔ kè shàng shēngdòng jiǎngjiěle "${py}" de diǎngù yǔ yòngfǎ.` : "",
+        translationVi: `Trong tiết học thành ngữ, thầy cô đã giảng giải sinh động điển cố và cách dùng của thành ngữ “${glossLow}”.`,
       },
       {
-        sentence: `用“${w}”来形容他们这段经历真是恰如其分。`,
-        reading: py ? `Yòng "${py}" lái xíngróng tāmen zhè duàn jīnglì zhēn shì qiàrúqífèn.` : "",
-        translationVi: `Dùng cụm “${glossLow}” để miêu tả trải nghiệm của họ quả thật vô cùng sát nghĩa.`,
+        sentence: `读完这篇故事，我终于明白了“${w}”所表达的含义。`,
+        reading: py ? `Dúwán zhè piān gùshi, wǒ zhōngyú míngbaile "${py}" suǒ biǎodá de hányì.` : "",
+        translationVi: `Đọc xong câu chuyện này, tôi cuối cùng cũng hiểu rõ ý nghĩa sâu xa của thành ngữ “${glossLow}”.`,
+      },
+      {
+        sentence: `用“${w}”来概括这种现象既贴切又生动。`,
+        reading: py ? `Yòng "${py}" lái gàikuò zhè zhǒng xiànxiàng jì tiēqiè yòu shēngdòng.` : "",
+        translationVi: `Dùng thành ngữ “${glossLow}” để khái quát hiện tượng này vừa sát nghĩa vừa sinh động.`,
       },
     ]);
-    return v;
   }
 
   if ((pos.includes("动词") || pos.includes("verb")) && !nounGloss) {
-    const v = pickVariant(w, [
-      {
-        sentence: `只要每天坚持${w}，很快就能看到明显的变化。`,
-        reading: py ? `Zhǐyào měitiān jiānchí ${py}, hěn kuài jiù néng kàndào míngxiǎn de biànhuà.` : "",
-        translationVi: `Chỉ cần kiên trì ${glossLow} mỗi ngày, bạn sẽ sớm thấy thay đổi rõ rệt.`,
-      },
-      {
-        sentence: `周末有空的时候，我们打算一起${w}。`,
-        reading: py ? `Zhōumò yǒukòng de shíhou, wǒmen dǎsuàn yìqǐ ${py}.` : "",
-        translationVi: `Cuối tuần lúc rảnh rỗi, chúng tôi định sẽ cùng nhau ${glossLow}.`,
-      },
-      {
-        sentence: `她正在一步一步地学习如何更好地${w}。`,
-        reading: py ? `Tā zhèngzài yíbù yíbù de xuéxí rúhé gèng hǎo de ${py}.` : "",
-        translationVi: `Cô ấy đang từng bước học cách ${glossLow} sao cho tốt hơn.`,
-      },
-    ]);
-    return v;
+    const zhVerbPool = {
+      business: [
+        { sentence: `为了提高工作效率，团队决定提前${w}。`, reading: py ? `Wèile tígāo gōngzuò xiàolǜ, tuánduì juédìng tíqián ${py}.` : "", translationVi: `Để nâng cao hiệu suất công việc, cả nhóm quyết định sớm ${glossLow}.` },
+      ],
+      tech: [
+        { sentence: `技术人员正在测试新系统是否能够稳定${w}。`, reading: py ? `Jìshù rényuán zhèngzài cèshì xīn xìtǒng shìfǒu nénggòu wěndìng ${py}.` : "", translationVi: `Đội ngũ kỹ thuật đang kiểm tra xem hệ thống mới có thể ${glossLow} ổn định hay không.` },
+      ],
+      general: [
+        { sentence: `只要每天坚持${w}，很快就能看到明显的变化。`, reading: py ? `Zhǐyào měitiān jiānchí ${py}, hěn kuài jiù néng kàndào míngxiǎn de biànhuà.` : "", translationVi: `Chỉ cần kiên trì ${glossLow} mỗi ngày, bạn sẽ sớm thấy thay đổi rõ rệt.` },
+        { sentence: `周末有空的时候，我们打算一起${w}。`, reading: py ? `Zhōumò yǒukòng de shíhou, wǒmen dǎsuàn yìqǐ ${py}.` : "", translationVi: `Cuối tuần lúc rảnh rỗi, chúng tôi định sẽ cùng nhau ${glossLow}.` },
+        { sentence: `她正在一步一步地学习如何更好地${w}。`, reading: py ? `Tā zhèngzài yíbù yíbù de xuéxí rúhé gèng hǎo de ${py}.` : "", translationVi: `Cô ấy đang từng bước học cách ${glossLow} sao cho tốt hơn.` },
+      ],
+    };
+    return pickVariant(w, [...(zhVerbPool[domain] || []), ...zhVerbPool.general]);
   }
 
   if ((pos.includes("形容词") || pos.includes("adj")) && !nounGloss) {
-    const v = pickVariant(w, [
+    return pickVariant(w, [
       {
         sentence: `刚来到这里，我就觉得周围的气氛非常${w}。`,
         reading: py ? `Gāng láidào zhèlǐ, wǒ jiù juéde zhōuwéi de qìfēn fēicháng ${py}.` : "",
@@ -320,32 +418,40 @@ function buildChineseExample(item, glossLow) {
         translationVi: `Nghe xong chia sẻ của mọi người, tôi thấy việc này còn ${glossLow} hơn mình tưởng.`,
       },
     ]);
-    return v;
   }
 
-  const v = pickVariant(w, [
-    {
-      sentence: `我在刚才读的文章里看到了关于${w}的详细介绍。`,
-      reading: py ? `Wǒ zài gāngcái dú de wénzhāng lǐ kàndàole guānyú ${py} de xiángxì jièshào.` : "",
-      translationVi: `Trong bài viết vừa đọc, tôi thấy phần giới thiệu khá chi tiết về ${glossLow}.`,
-    },
-    {
-      sentence: `大家一起聊天的时候，正好提到了${w}。`,
-      reading: py ? `Dàjiā yìqǐ liáotiān de shíhou, zhènghǎo tídàole ${py}.` : "",
-      translationVi: `Lúc mọi người trò chuyện cùng nhau vừa hay có nhắc đến ${glossLow}.`,
-    },
-    {
-      sentence: `这次交流让我对${w}有了更清晰的认识。`,
-      reading: py ? `Zhè cì jiāoliú ràng wǒ duì ${py} yǒule gèng qīngxī de rènshi.` : "",
-      translationVi: `Buổi trao đổi lần này giúp tôi hiểu rõ ràng hơn nhiều về ${glossLow}.`,
-    },
-    {
-      sentence: `他随手在笔记本上记下了与${w}有关的要点。`,
-      reading: py ? `Tā suíshǒu zài bǐjìběn shàng jìxiàle yǔ ${py} yǒuguān de yàodiǎn.` : "",
-      translationVi: `Anh ấy tiện tay ghi lại vào sổ tay những ý chính liên quan đến ${glossLow}.`,
-    },
-  ]);
-  return v;
+  const zhNounPool = {
+    business: [
+      { sentence: `在季度商业会议上，团队详细讨论了关于${w}的方案。`, reading: py ? `Zài jìdù shāngyè huìyì shàng, tuánduì xiángxì tǎolùnle guānyú ${py} de fāng'àn.` : "", translationVi: `Trong cuộc họp kinh doanh quý, đội ngũ đã thảo luận chi tiết phương án về ${glossLow}.` },
+      { sentence: `这份年度市场报告重点分析了${w}的发展趋势。`, reading: py ? `Zhè fèn niándù shìchǎng bàogào zhòngdiǎn fēnxīle ${py} de fāzhǎn qūshì.` : "", translationVi: `Bản báo cáo thị trường năm nay tập trung phân tích xu hướng phát triển của ${glossLow}.` },
+    ],
+    medical: [
+      { sentence: `医生耐心地向患者讲解了与${w}相关的健康知识。`, reading: py ? `Yīshēng nàixīn de xiàng huànzhě jiǎngjiěle yǔ ${py} xiāngguān de jiànkāng zhīshi.` : "", translationVi: `Bác sĩ kiên nhẫn giải thích cho bệnh nhân các kiến thức sức khỏe liên quan tới ${glossLow}.` },
+      { sentence: `现代医学对${w}的研究近年来取得了重要进展。`, reading: py ? `Xiàndài yīxué duì ${py} de yánjiū jìnnián lái qǔdéle zhòngyào jìnzhǎn.` : "", translationVi: `Những năm gần đây, y học hiện đại đã đạt nhiều tiến bộ quan trọng trong nghiên cứu về ${glossLow}.` },
+    ],
+    tech: [
+      { sentence: `科研团队今年发表了一份深入研究${w}的最新报告。`, reading: py ? `Kēyán tuánduì jīnnián fābiǎole yí fèn shēnrù yánjiū ${py} de zuìxīn bàogào.` : "", translationVi: `Nhóm nghiên cứu khoa học năm nay đã công bố báo cáo mới nhất đi sâu tìm hiểu về ${glossLow}.` },
+      { sentence: `随着科技进步，${w}在日常生活中的应用越来越广泛。`, reading: py ? `Suízhe kējì jìnbù, ${py} zài rìcháng shēnghuó zhōng de yìngyòng yuèláiyuè guǎngfàn.` : "", translationVi: `Cùng với tiến bộ công nghệ, ứng dụng của ${glossLow} trong đời sống ngày càng rộng rãi.` },
+    ],
+    env: [
+      { sentence: `环保专家在讲座中特别强调了保护${w}的重要性。`, reading: py ? `Huánbǎo zhuānjiā zài jiǎngzuò zhōng tèbié qiángdiàole bǎohù ${py} de zhòngyàoxìng.` : "", translationVi: `Chuyên gia môi trường đặc biệt nhấn mạnh tầm quan trọng của ${glossLow} trong buổi tọa đàm.` },
+    ],
+    law: [
+      { sentence: `今天的新闻报道详细解读了关于${w}的新政策。`, reading: py ? `Jīntiān de xīnwén bàodào xiángxì jiědúle guānyú ${py} de xīn zhèngcè.` : "", translationVi: `Bản tin thời sự hôm nay đã phân tích chi tiết chính sách mới liên quan đến ${glossLow}.` },
+      { sentence: `相关部门正在认真完善有关${w}的管理规定。`, reading: py ? `Xiāngguān bùmén zhèngzài rènzhēn wánshàn yǒuguān ${py} de guǎnlǐ guīdìng.` : "", translationVi: `Các cơ quan liên quan đang nghiêm túc hoàn thiện quy định quản lý về ${glossLow}.` },
+    ],
+    culture: [
+      { sentence: `去当地旅行时，游客们常常会对那里的${w}留下深刻印象。`, reading: py ? `Qù dāngdì lǚxíng shí, yóukèmen chángcháng huì duì nàlǐ de ${py} liúxià shēnkè yìnxiàng.` : "", translationVi: `Khi đi du lịch tại địa phương, du khách thường rất ấn tượng với ${glossLow} ở nơi đó.` },
+      { sentence: `博物馆里的专题展厅生动介绍了${w}的历史渊源。`, reading: py ? `Bówùguǎn lǐ de zhuāntí zhǎntīng shēngdòng jièshàole ${py} de lìshǐ yuānyuán.` : "", translationVi: `Phòng trưng bày chuyên đề trong bảo tàng giới thiệu sinh động nguồn gốc lịch sử của ${glossLow}.` },
+    ],
+    general: [
+      { sentence: `我在刚才读的文章里看到了关于${w}的详细介绍。`, reading: py ? `Wǒ zài gāngcái dú de wénzhāng lǐ kàndàole guānyú ${py} de xiángxì jièshào.` : "", translationVi: `Trong bài viết vừa đọc, tôi thấy phần giới thiệu khá chi tiết về ${glossLow}.` },
+      { sentence: `大家一起聊天的时候，正好提到了${w}。`, reading: py ? `Dàjiā yìqǐ liáotiān de shíhou, zhènghǎo tídàole ${py}.` : "", translationVi: `Lúc mọi người trò chuyện cùng nhau vừa hay có nhắc đến ${glossLow}.` },
+      { sentence: `这次交流让我对${w}有了更清晰的认识。`, reading: py ? `Zhè cì jiāoliú ràng wǒ duì ${py} yǒule gèng qīngxī de rènshi.` : "", translationVi: `Buổi trao đổi lần này giúp tôi hiểu rõ ràng hơn nhiều về ${glossLow}.` },
+    ],
+  };
+
+  return pickVariant(w, zhNounPool[domain] || zhNounPool.general);
 }
 
 function buildKoreanExample(item, glossLow) {

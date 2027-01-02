@@ -80,12 +80,12 @@ const TIER_RULES = {
     ["discourse", ["bình luận", "xã luận", "dư luận", "tuyên truyền", "kiểm duyệt", "minh bạch", "tranh luận", "báo chí", "truyền thông", "editorial", "propaganda", "censorship", "controversy", "debate"]],
   ],
   6: [
-    ["research", ["nghiên cứu", "học thuyết", "thực nghiệm", "luận cứ", "phương pháp luận", "khái niệm", "học thuật", "khoa học", "giả thuyết", "empirical", "paradigm", "methodology", "theoretical", "scrutiny"]],
-    ["finance-gov", ["kinh tế", "tài chính", "độc quyền", "thị trường", "đầu cơ", "cổ tức", "ngân hàng", "doanh nghiệp", "thương mại", "thuế quan", "monopoly", "liquidity", "arbitrage", "tariff", "conglomerate"]],
-    ["law-pol", ["pháp lý", "hiến pháp", "tư pháp", "lập pháp", "hành pháp", "chính trị", "chủ quyền", "chế độ", "tòa án", "luật pháp", "jurisdiction", "statute", "judiciary", "sovereign", "bureaucracy"]],
-    ["mind-ethics", ["triết học", "đạo đức", "tâm lý học", "nhận thức", "siêu hình", "hiện sinh", "tư duy", "nhân sinh", "luân lý", "epistemology", "altruism", "cognitive", "existential", "ethos"]],
-    ["rhetoric", ["thành ngữ", "ẩn dụ", "tu từ", "châm biếm", "văn chương", "biểu đạt", "sắc thái", "ngôn từ", "văn học", "rhetoric", "irony", "satire", "eloquent", "idiom", "allegory"]],
-    ["frontier-tech", ["y học", "sinh học", "di truyền", "thần kinh", "công nghệ", "vũ trụ", "nguyên tử", "năng lượng", "hóa học", "vật lý", "pathogen", "genome", "neuroscience", "nanotech", "isotope", "catalyst"]],
+    ["research", ["nghiên cứu", "học thuyết", "thực nghiệm", "luận cứ", "phương pháp", "khái niệm", "học thuật", "khoa học", "giả thuyết", "phân tích", "chứng minh", "lý thuyết", "giáo dục", "đại học", "học viện", "kiến thức", "tư liệu", "thư viện", "empirical", "paradigm", "methodology", "theoretical", "scrutiny", "学", "研", "论", "教", "书", "考", "试", "知", "识"]],
+    ["finance-gov", ["kinh tế", "tài chính", "độc quyền", "thị trường", "đầu cơ", "cổ tức", "ngân hàng", "doanh nghiệp", "thương mại", "thuế", "tiền", "vốn", "giá", "bán", "mua", "lợi nhuận", "sản xuất", "công nghiệp", "nông nghiệp", "hàng hóa", "tài sản", "monopoly", "liquidity", "arbitrage", "tariff", "conglomerate", "财", "经", "商", "货", "银", "税", "资", "价", "产", "业", "市", "买", "卖", "贸"]],
+    ["law-pol", ["pháp lý", "pháp luật", "hiến pháp", "tư pháp", "lập pháp", "hành pháp", "chính trị", "chủ quyền", "chế độ", "tòa án", "luật", "chính phủ", "nhà nước", "quân sự", "quốc gia", "ngoại giao", "bầu cử", "tội phạm", "quyền", "quản lý", "cơ quan", "jurisdiction", "statute", "judiciary", "sovereign", "bureaucracy", "法", "政", "国", "军", "官", "权", "案", "罪", "律", "治", "党", "民", "制"]],
+    ["mind-ethics", ["triết học", "đạo đức", "tâm lý", "nhận thức", "siêu hình", "hiện sinh", "tư duy", "nhân sinh", "luân lý", "cảm xúc", "tính cách", "tinh thần", "suy nghĩ", "tình cảm", "vui", "buồn", "giận", "sợ", "lo lắng", "yêu", "ghét", "tôn giáo", "epistemology", "altruism", "cognitive", "existential", "ethos", "心", "情", "思", "想", "意", "志", "德", "礼", "神", "感", "爱", "恨", "怒", "喜", "悲", "念"]],
+    ["rhetoric", ["thành ngữ", "ẩn dụ", "tu từ", "châm biếm", "văn chương", "biểu đạt", "sắc thái", "ngôn từ", "văn học", "thơ", "nhạc", "hội họa", "nghệ thuật", "kiến trúc", "lịch sử", "văn hóa", "truyền thống", "phong tục", "sân khấu", "điện ảnh", "rhetoric", "irony", "satire", "eloquent", "idiom", "allegory", "文", "诗", "画", "乐", "艺", "语", "言", "辞", "史", "剧", "歌", "舞", "影", "声", "音"]],
+    ["frontier-tech", ["y học", "y tế", "bệnh", "thuốc", "sinh học", "di truyền", "thần kinh", "công nghệ", "kỹ thuật", "máy móc", "điện", "vũ trụ", "nguyên tử", "năng lượng", "hóa học", "vật lý", "toán học", "thiên nhiên", "động vật", "thực vật", "cây", "hoa", "chim", "cá", "núi", "sông", "biển", "thời tiết", "pathogen", "genome", "neuroscience", "nanotech", "isotope", "catalyst", "医", "病", "药", "电", "机", "科", "技", "光", "热", "水", "火", "风", "山", "海", "木", "花", "草", "虫", "鱼", "鸟", "星"]],
   ],
 };
 
@@ -134,4 +134,73 @@ export function classifyToeicTopic(item) {
   if (hitAny(blob, raw, ["tài chính", "kế toán", "hóa đơn", "ngân sách", "doanh thu", "lợi nhuận", "thuế", "chi phí", "kiểm toán", "hoàn tiền", "ngân hàng", "đầu tư", "finance", "budget", "invoice", "revenue", "profit", "audit", "tax", "bank", "cost", "fund"])) return "toeic-finance";
   if (hitAny(blob, raw, ["nhân sự", "tuyển dụng", "ứng viên", "nhân viên", "tiền lương", "thử việc", "phỏng vấn", "nghỉ phép", "đào tạo", "quản lý", "giám đốc", "thăng chức", "recruit", "staff", "employ", "salary", "hire", "train", "manager", "interview"])) return "toeic-hr";
   return "toeic-ops";
+}
+
+export function classifyThptTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = (item.word || "").toLowerCase();
+  if (hitAny(blob, raw, ["giáo dục", "học tập", "trường", "đại học", "thi cử", "kiến thức", "bài học", "nghiên cứu", "từ vựng", "ngữ pháp", "kỹ năng", "chứng chỉ", "thư viện", "sinh viên", "học sinh", "giáo viên", "school", "educat", "study", "exam", "student", "learn"])) return "thpt-edu";
+  if (hitAny(blob, raw, ["môi trường", "thiên nhiên", "khí hậu", "rừng", "biển", "sông", "núi", "động vật", "thực vật", "cây", "hoa", "năng lượng", "ô nhiễm", "tái chế", "bảo tồn", "thời tiết", "bão", "lũ", "earth", "nature", "forest", "climate", "animal", "plant", "pollut"])) return "thpt-env";
+  if (hitAny(blob, raw, ["công nghệ", "máy tính", "khoa học", "kỹ thuật", "điện tử", "phần mềm", "dữ liệu", "mạng", "thiết bị", "phát minh", "vũ trụ", "tự động", "robot", "internet", "tech", "science", "computer", "digital", "machine", "invent"])) return "thpt-tech";
+  if (hitAny(blob, raw, ["xã hội", "cộng đồng", "gia đình", "tình nguyện", "bình đẳng", "pháp luật", "chính phủ", "kinh tế", "nghề nghiệp", "công việc", "sức khỏe", "bệnh", "y tế", "bảo hiểm", "giao thông", "đô thị", "society", "community", "family", "health", "career", "traffic"])) return "thpt-soc";
+  if (hitAny(blob, raw, ["văn hóa", "lịch sử", "di sản", "lễ hội", "truyền thống", "nghệ thuật", "âm nhạc", "điện ảnh", "du lịch", "thể thao", "ẩm thực", "kiến trúc", "văn học", "sách", "báo", "culture", "history", "heritage", "art", "music", "travel", "sport"])) return "thpt-culture";
+  return "thpt-life";
+}
+
+export function classifySpecEnTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = (item.word || "").toLowerCase();
+  if (hitAny(blob, raw, ["y học", "y tế", "bệnh", "thuốc", "phẫu thuật", "bác sĩ", "vi khuẩn", "vi rút", "tế bào", "máu", "tim", "phổi", "não", "thần kinh", "xương", "da", "miễn dịch", "chẩn đoán", "điều trị", "triệu chứng", "dược", "dinh dưỡng", "giải phẫu", "medic", "clinic", "surg", "diseas", "infect", "cardio", "neuro", "pharm", "therap", "diagnos", "organ", "blood", "bone"])) return "spec-med";
+  if (hitAny(blob, raw, ["máy tính", "phần mềm", "lập trình", "mạng", "dữ liệu", "điện tử", "kỹ thuật", "mạch", "thuật toán", "tự động", "cơ khí", "động cơ", "năng lượng", "điện", "tín hiệu", "vệ tinh", "công nghệ", "hệ thống", "thiết bị", "comput", "softwar", "electr", "mechan", "engin", "algorith", "digit", "circuit", "sensor", "micro", "cyber"])) return "spec-tech";
+  if (hitAny(blob, raw, ["kinh tế", "tài chính", "ngân hàng", "cổ phiếu", "thương mại", "thuế", "đầu tư", "lợi nhuận", "lạm phát", "thị trường", "xuất khẩu", "nhập khẩu", "kế toán", "doanh nghiệp", "tiền tệ", "vốn", "tín dụng", "bảo hiểm", "cạnh tranh", "độc quyền", "econom", "financ", "fiscal", "monet", "market", "tariff", "capital", "invest", "credit", "bank"])) return "spec-econ";
+  if (hitAny(blob, raw, ["pháp luật", "luật", "tòa án", "thẩm phán", "tội phạm", "hiến pháp", "chính trị", "chính phủ", "ngoại giao", "nghị viện", "hiệp ước", "quyền", "bầu cử", "quân sự", "chiến tranh", "hành chính", "tư pháp", "bản án", "kiện", "legal", "law", "court", "judic", "statut", "constitut", "politic", "diplom", "treaty", "crime", "milit"])) return "spec-law";
+  if (hitAny(blob, raw, ["vật lý", "hóa học", "sinh học", "toán học", "thiên văn", "địa chất", "nguyên tử", "phân tử", "hạt nhân", "quang học", "trọng lực", "phản ứng", "axit", "kim loại", "khoáng", "địa lý", "khí quyển", "hành tinh", "tiến hóa", "di truyền", "thực vật", "động vật", "physic", "chem", "biolog", "math", "astron", "geolog", "atom", "molecul", "genet", "acid", "mineral"])) return "spec-sci";
+  return "spec-arts";
+}
+
+export function classifyExtEnTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = (item.word || "").toLowerCase();
+  if (hitAny(blob, raw, ["công việc", "kinh doanh", "văn phòng", "quản lý", "dự án", "tổ chức", "sản xuất", "công nghiệp", "nghề", "lương", "lãnh đạo", "kế hoạch", "hiệu quả", "work", "manage", "business", "office", "industr", "career"])) return "ext-work";
+  if (hitAny(blob, raw, ["du lịch", "tàu", "xe", "biển", "núi", "đường", "khách sạn", "thành phố", "quốc gia", "bản đồ", "hành trình", "cảng", "sân bay", "nhà", "kiến trúc", "phòng", "travel", "voyage", "journey", "ship", "road", "city", "hotel", "house"])) return "ext-travel";
+  if (hitAny(blob, raw, ["báo chí", "truyền thông", "tin tức", "sách", "viết", "văn học", "thơ", "nhạc", "phim", "sân khấu", "hội họa", "nghệ thuật", "ngôn ngữ", "lời nói", "diễn thuyết", "press", "news", "write", "novel", "music", "film", "art", "speech"])) return "ext-media";
+  if (hitAny(blob, raw, ["thiên nhiên", "cây", "hoa", "rừng", "chim", "cá", "thú", "động vật", "thời tiết", "mưa", "gió", "biển", "đất", "đá", "nước", "lửa", "ánh sáng", "mùa", "nature", "tree", "bird", "fish", "weather", "rain", "wind", "river", "soil"])) return "ext-nature";
+  if (hitAny(blob, raw, ["tâm lý", "cảm xúc", "suy nghĩ", "tư duy", "tính cách", "đạo đức", "niềm tin", "hy vọng", "lo lắng", "vui", "buồn", "giận", "sợ", "yêu", "ghét", "thông minh", "dũng cảm", "kiên nhẫn", "mind", "feel", "emotion", "thought", "moral", "spirit", "character"])) return "ext-mind";
+  return "ext-daily";
+}
+
+export function classifyZhBizTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = item.word || "";
+  if (hitAny(blob, raw, ["xuất khẩu", "nhập khẩu", "hải quan", "vận chuyển", "giao hàng", "hợp đồng", "đàm phán", "thương mại", "đơn hàng", "kho hàng", "cảng", "đại lý", "mậu dịch", "贸易", "出口", "进口", "合同", "海关", "物流", "货物", "订单", "谈判", "商"])) return "zh-biz-trade";
+  if (hitAny(blob, raw, ["tài chính", "ngân hàng", "thuế", "lợi nhuận", "đầu tư", "cổ phiếu", "tiền tệ", "kế toán", "hóa đơn", "ngân sách", "vốn", "tín dụng", "tỷ giá", "thanh toán", "chi phí", "doanh thu", "lãi suất", "财", "税", "银", "股", "资", "账", "款", "币", "贷", "汇", "利", "费", "价"])) return "zh-biz-fin";
+  if (hitAny(blob, raw, ["tiếp thị", "quảng cáo", "thương hiệu", "khách hàng", "thị trường", "bán hàng", "tiêu dùng", "cạnh tranh", "dịch vụ", "khuyến mãi", "sản phẩm", "chất lượng", "销", "市场", "品牌", "广告", "客户", "消费", "产品", "服务", "竞争", "零售"])) return "zh-biz-mkt";
+  return "zh-biz-office";
+}
+
+export function classifyZhSpecTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = item.word || "";
+  if (hitAny(blob, raw, ["y học", "y tế", "bệnh", "thuốc", "bác sĩ", "phẫu thuật", "tế bào", "máu", "tim", "phổi", "não", "thần kinh", "xương", "gan", "dạ dày", "viêm", "nhiễm", "triệu chứng", "dinh dưỡng", "đông y", "医", "病", "药", "症", "诊", "血", "肺", "胃", "肝", "脑", "骨", "毒", "菌", "癌"])) return "zh-spec-med";
+  if (hitAny(blob, raw, ["pháp luật", "luật", "tòa án", "thẩm phán", "tội phạm", "hiến pháp", "chính trị", "chính phủ", "ngoại giao", "quyền lợi", "nghĩa vụ", "hành chính", "quân sự", "kiện", "hình phạt", "法", "律", "案", "罪", "政", "权", "军", "诉", "审", "判", "刑", "警"])) return "zh-spec-law";
+  if (hitAny(blob, raw, ["văn hóa", "lịch sử", "triết học", "văn học", "thơ", "nhạc", "hội họa", "thư pháp", "kiến trúc", "tôn giáo", "phong tục", "di sản", "nghệ thuật", "kịch", "cổ đại", "triều đại", "文", "史", "诗", "画", "乐", "艺", "剧", "寺", "礼", "俗", "古", "哲", "教"])) return "zh-spec-cult";
+  return "zh-spec-tech";
+}
+
+export function classifyZhNewsTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = item.word || "";
+  if (hitAny(blob, raw, ["kinh tế", "tài chính", "thị trường", "doanh nghiệp", "sản xuất", "công nghiệp", "nông nghiệp", "đầu tư", "tăng trưởng", "giá cả", "thu nhập", "thương mại", "经", "产", "业", "贸", "资", "市", "农", "工", "企", "财"])) return "zh-news-econ";
+  if (hitAny(blob, raw, ["quốc tế", "thế giới", "ngoại giao", "hợp tác", "toàn cầu", "hòa bình", "chiến tranh", "khu vực", "biên giới", "hội nghị", "hiệp định", "liên hợp", "国", "际", "世", "界", "外", "交", "球", "和", "战", "盟", "洲"])) return "zh-news-world";
+  if (hitAny(blob, raw, ["xã hội", "cộng đồng", "dân số", "giáo dục", "môi trường", "giao thông", "đô thị", "an ninh", "phúc lợi", "cải cách", "chính sách", "phát triển", "dư luận", "báo chí", "社", "民", "教", "环", "城", "改", "革", "策", "展", "保", "安", "媒"])) return "zh-news-soc";
+  return "zh-news-life";
+}
+
+export function classifyZhIdiomTopic(item) {
+  const blob = normText(`${item.word} ${item.meaningVi}`);
+  const raw = item.word || "";
+  if (hitAny(blob, raw, ["học", "nỗ lực", "kiên trì", "siêng", "cần cù", "rèn luyện", "thành công", "tiến bộ", "quyết tâm", "ý chí", "chăm chỉ", "cố gắng", "phấn đấu", "学", "勤", "苦", "志", "功", "进", "恒", "励", "力"])) return "zh-id-effort";
+  if (hitAny(blob, raw, ["trí tuệ", "mưu", "kế", "thông minh", "sáng suốt", "hiểu biết", "suy nghĩ", "tài năng", "chiến lược", "bài học", "đạo lý", "khôn ngoan", "智", "谋", "计", "明", "悟", "才", "思", "道", "理", "策", "知"])) return "zh-id-wisdom";
+  if (hitAny(blob, raw, ["núi", "sông", "biển", "hoa", "cây", "gió", "mưa", "mây", "trời", "đất", "xuân", "thu", "chim", "rồng", "hổ", "ngựa", "cá", "cảnh", "đẹp", "山", "水", "风", "雨", "花", "云", "天", "地", "春", "秋", "龙", "虎", "马", "鸟", "海"])) return "zh-id-nature";
+  return "zh-id-life";
 }

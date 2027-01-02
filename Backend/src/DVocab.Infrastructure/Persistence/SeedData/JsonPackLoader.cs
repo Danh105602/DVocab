@@ -8,7 +8,13 @@ namespace DVocab.Infrastructure.Persistence.SeedData;
 
 public static class JsonPackLoader
 {
-    private const string PackVersionTag = "v7-50k";
+    private static readonly (string FileName, string VersionTag)[] PackFiles =
+    {
+        ("en.json", "v8-80k"),
+        ("zh.json", "v8-80k"),
+        ("ko.json", "v7-50k"),
+        ("de.json", "v7-50k")
+    };
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -56,7 +62,6 @@ public static class JsonPackLoader
         var packDir = candidates.FirstOrDefault(Directory.Exists);
         if (packDir is null) return;
 
-        var packFiles = new[] { "en.json", "zh.json", "ko.json", "de.json" };
         var existingDecks = await db.VocabularyDecks
             .Where(d => d.Visibility == DeckVisibility.Official)
             .ToListAsync();
@@ -68,17 +73,30 @@ public static class JsonPackLoader
 
         var prevDetect = db.ChangeTracker.AutoDetectChangesEnabled;
         db.ChangeTracker.AutoDetectChangesEnabled = false;
-        db.Database.SetCommandTimeout(180);
+        db.Database.SetCommandTimeout(240);
 
         try
         {
-            foreach (var file in packFiles)
+            foreach (var (file, packVersionTag) in PackFiles)
             {
                 var fullPath = Path.Combine(packDir, file);
                 if (!File.Exists(fullPath)) continue;
 
-                var json = await File.ReadAllTextAsync(fullPath);
-                var packDecks = JsonSerializer.Deserialize<List<PackDeck>>(json, JsonOpts);
+                // Quick pre-check: if every official deck for this language already carries packVersionTag, skip deserializing the whole JSON!
+                var langCode = Path.GetFileNameWithoutExtension(file);
+                var langDecks = existingDecks.Where(d => string.Equals(d.LanguageCode, langCode, StringComparison.OrdinalIgnoreCase)).ToList();
+                var expectedMinDecks = langCode is "en" ? 14 : langCode is "zh" ? 13 : 8;
+                if (langDecks.Count >= expectedMinDecks &&
+                    langDecks.All(d => (d.TagsCsv ?? string.Empty).Contains(packVersionTag, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                List<PackDeck>? packDecks;
+                await using (var fs = File.OpenRead(fullPath))
+                {
+                    packDecks = await JsonSerializer.DeserializeAsync<List<PackDeck>>(fs, JsonOpts);
+                }
                 if (packDecks is null) continue;
 
                 foreach (var pd in packDecks)
@@ -108,7 +126,7 @@ public static class JsonPackLoader
 
                     var currentCount = existingCounts.GetValueOrDefault(targetDeck.Id, 0);
                     var hasCurrentPackVersion = (targetDeck.TagsCsv ?? string.Empty)
-                        .Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase);
+                        .Contains(packVersionTag, StringComparison.OrdinalIgnoreCase);
 
                     // Sync clean GVocab category, title & description on existing official decks
                     if (!string.IsNullOrWhiteSpace(pd.Category) && !string.Equals(targetDeck.Category, pd.Category, StringComparison.Ordinal))
@@ -236,19 +254,23 @@ public static class JsonPackLoader
                         }
                     }
 
-                    // Mark deck as upgraded to v2-vi
+                    // Mark deck as upgraded to current pack version
                     var deckToTag = await db.VocabularyDecks.FirstOrDefaultAsync(d => d.Id == targetDeck.Id);
-                    if (deckToTag is not null && !(deckToTag.TagsCsv ?? string.Empty).Contains(PackVersionTag, StringComparison.OrdinalIgnoreCase))
+                    if (deckToTag is not null && !(deckToTag.TagsCsv ?? string.Empty).Contains(packVersionTag, StringComparison.OrdinalIgnoreCase))
                     {
                         deckToTag.TagsCsv = string.IsNullOrWhiteSpace(deckToTag.TagsCsv)
-                            ? PackVersionTag
-                            : $"{deckToTag.TagsCsv},{PackVersionTag}";
+                            ? packVersionTag
+                            : $"{deckToTag.TagsCsv},{packVersionTag}";
                         db.Entry(deckToTag).State = EntityState.Modified;
                     }
 
                     await db.SaveChangesAsync();
                     db.ChangeTracker.Clear();
                 }
+
+                // Release large pack graph cleanly before reading next language pack (important on 512MB Render Free tier!)
+                packDecks = null;
+                GC.Collect();
             }
             DVocab.Infrastructure.Services.VocabularyTopicCatalog.ClearCache();
             DVocab.Infrastructure.Services.VocabularyService.ClearDictionaryCache();

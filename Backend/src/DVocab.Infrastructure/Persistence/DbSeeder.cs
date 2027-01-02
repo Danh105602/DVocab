@@ -180,6 +180,7 @@ public static class DbSeeder
         // Remove legacy official decks that are replaced by the full 24-tier catalog (preserve v4/v5 JsonPackLoader tracks!)
         var legacyDecks = existingOfficial
             .Where(d => !canonicalTitles.Contains(d.Title)
+                && !(d.TagsCsv ?? string.Empty).Contains("v8-80k", StringComparison.OrdinalIgnoreCase)
                 && !(d.TagsCsv ?? string.Empty).Contains("v7-50k", StringComparison.OrdinalIgnoreCase)
                 && !(d.TagsCsv ?? string.Empty).Contains("v6-50k", StringComparison.OrdinalIgnoreCase)
                 && !(d.TagsCsv ?? string.Empty).Contains("v5-50k", StringComparison.OrdinalIgnoreCase)
@@ -194,19 +195,64 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
-        var existingTitles = await db.VocabularyDecks
+        // Self-heal: deduplicate any official decks sharing the same (LanguageCode, LevelTag),
+        // always keeping the newest / largest deck (v8-80k > v7-50k > highest item count).
+        {
+            var allOfficial = await db.VocabularyDecks
+                .Where(d => d.Visibility == DeckVisibility.Official)
+                .ToListAsync();
+            var itemCountsByDeck = await db.VocabularyItems
+                .AsNoTracking()
+                .GroupBy(i => i.DeckId)
+                .Select(g => new { DeckId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.DeckId, x => x.Count);
+
+            var dupGroups = allOfficial
+                .GroupBy(d => $"{d.LanguageCode.ToLowerInvariant()}|{d.LevelTag.Trim().ToLowerInvariant()}")
+                .Where(g => g.Count() > 1)
+                .ToList();
+
+            if (dupGroups.Count > 0)
+            {
+                var toRemove = new List<VocabularyDeck>();
+                foreach (var g in dupGroups)
+                {
+                    var ordered = g
+                        .OrderByDescending(d => (d.TagsCsv ?? "").Contains("v8-80k", StringComparison.OrdinalIgnoreCase))
+                        .ThenByDescending(d => (d.TagsCsv ?? "").Contains("v7-50k", StringComparison.OrdinalIgnoreCase))
+                        .ThenByDescending(d => itemCountsByDeck.GetValueOrDefault(d.Id, 0))
+                        .ThenBy(d => d.CreatedAtUtc)
+                        .ToList();
+                    toRemove.AddRange(ordered.Skip(1));
+                }
+
+                if (toRemove.Count > 0)
+                {
+                    var dupIds = toRemove.Select(d => d.Id).ToList();
+                    var shared = await db.GroupSharedDecks.Where(sd => dupIds.Contains(sd.VocabularyDeckId)).ToListAsync();
+                    if (shared.Count > 0) db.GroupSharedDecks.RemoveRange(shared);
+                    db.VocabularyDecks.RemoveRange(toRemove);
+                    await db.SaveChangesAsync();
+                }
+            }
+        }
+
+        var existingKeys = (await db.VocabularyDecks
             .Where(d => d.Visibility == DeckVisibility.Official)
-            .Select(d => d.Title)
-            .ToListAsync();
-        var existingSet = existingTitles.ToHashSet();
+            .Select(d => new { d.LanguageCode, d.LevelTag })
+            .ToListAsync())
+            .Select(x => $"{x.LanguageCode.ToLowerInvariant()}|{x.LevelTag.Trim().ToLowerInvariant()}")
+            .ToHashSet();
 
         var newlyAddedDecks = new List<VocabularyDeck>();
         foreach (var deck in canonicalDecks)
         {
-            if (!existingSet.Contains(deck.Title))
+            var key = $"{deck.LanguageCode.ToLowerInvariant()}|{deck.LevelTag.Trim().ToLowerInvariant()}";
+            if (!existingKeys.Contains(key))
             {
                 db.VocabularyDecks.Add(deck);
                 newlyAddedDecks.Add(deck);
+                existingKeys.Add(key);
             }
         }
         if (newlyAddedDecks.Count > 0)
