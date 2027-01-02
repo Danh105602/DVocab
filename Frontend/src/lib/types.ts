@@ -616,6 +616,25 @@ export interface TranslationArticleDto {
   sentences: TranslationSentenceDto[];
 }
 
+export interface ReadingTierDto {
+  levelTag: string;
+  title: string;
+  category: string;
+  curatedPassagesCount: number;
+  totalReadingPoolCount: number;
+  totalQuestionsPoolCount: number;
+  topics: string[];
+}
+
+export interface ReadingRandomPackDto {
+  languageCode: LanguageCode;
+  levelTag: string;
+  totalPoolCount: number;
+  totalQuestionsPoolCount: number;
+  seed: number;
+  passages: ReadingPassageDto[];
+}
+
 export const LANG_META: Record<
   LanguageCode,
   { name: string; native: string; emoji: string; bcp47: string; badge: string; gradient: string }

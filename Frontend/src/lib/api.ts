@@ -21,6 +21,8 @@ import type {
   OAuthProviderStatusDto,
   PronunciationAssessResponse,
   ReadingPassageDto,
+  ReadingRandomPackDto,
+  ReadingTierDto,
   RoleplayTurnResponse,
   SmartVocabExtractResponse,
   SrsDashboardDto,
@@ -286,6 +288,28 @@ export const api = {
     request<ReadingPassageDto[]>(
       `/api/reading${language && language !== "all" ? `?language=${language}` : ""}`
     ),
+  getReadingTiers: (language: string) =>
+    request<ReadingTierDto[]>(
+      `/api/reading/tiers?language=${encodeURIComponent(language)}`
+    ),
+  getRandomReadingPack: (params: {
+    language: string;
+    level: string;
+    count?: number;
+    topic?: string;
+    excludeIds?: string[];
+  }) => {
+    const sp = new URLSearchParams({
+      language: params.language,
+      level: params.level,
+      count: String(params.count ?? 6),
+    });
+    if (params.topic && params.topic !== "all") sp.set("topic", params.topic);
+    if (params.excludeIds && params.excludeIds.length > 0) {
+      sp.set("excludeIds", params.excludeIds.slice(-150).join(","));
+    }
+    return request<ReadingRandomPackDto>(`/api/reading/random?${sp.toString()}`);
+  },
   submitReading: (
     passageId: string,
     answers: Record<string, number>,

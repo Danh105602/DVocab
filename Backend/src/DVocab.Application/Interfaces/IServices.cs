@@ -53,6 +53,13 @@ public interface IReadingAndExamService
 {
     Task<List<ReadingPassageDto>> GetReadingPassagesAsync(string? languageCode);
     Task<ReadingPassageDto?> GetReadingPassageByIdAsync(Guid id);
+    Task<List<ReadingTierDto>> GetReadingTiersAsync(string languageCode);
+    Task<ReadingRandomPackDto> GetRandomReadingPackAsync(
+        string languageCode,
+        string levelTag,
+        int count = 6,
+        string? topic = null,
+        IReadOnlyCollection<string>? excludeIds = null);
     Task<SubmitReadingResponse> SubmitReadingAsync(Guid userId, SubmitReadingRequest request);
 
     Task<List<ExamSummaryDto>> GetExamsAsync(Guid userId, string? languageCode, string? levelTag = null);

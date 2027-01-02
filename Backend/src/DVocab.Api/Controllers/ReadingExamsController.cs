@@ -20,6 +20,24 @@ public class ReadingExamsController : ApiControllerBase
     public async Task<ActionResult<List<ReadingPassageDto>>> GetPassages([FromQuery] string? language = null)
         => Ok(await _service.GetReadingPassagesAsync(language));
 
+    [HttpGet("reading/tiers")]
+    public async Task<ActionResult<List<ReadingTierDto>>> GetReadingTiers([FromQuery] string language = "en")
+        => Ok(await _service.GetReadingTiersAsync(language));
+
+    [HttpGet("reading/random")]
+    public async Task<ActionResult<ReadingRandomPackDto>> GetRandomReadingPack(
+        [FromQuery] string language = "en",
+        [FromQuery] string level = "",
+        [FromQuery] int count = 6,
+        [FromQuery] string? topic = null,
+        [FromQuery] string? excludeIds = null)
+    {
+        var excluded = string.IsNullOrWhiteSpace(excludeIds)
+            ? null
+            : excludeIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return Ok(await _service.GetRandomReadingPackAsync(language, level, count, topic, excluded));
+    }
+
     [HttpGet("reading/{id:guid}")]
     public async Task<ActionResult<ReadingPassageDto>> GetPassage(Guid id)
     {

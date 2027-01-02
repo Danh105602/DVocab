@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Volume2,
@@ -17,6 +17,9 @@ import {
   FileText,
   Type,
   Search,
+  Shuffle,
+  RefreshCw,
+  Library,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { speakText, stopSpeaking } from "@/lib/speech";
@@ -26,7 +29,34 @@ import {
   type LanguageCode,
   type ReadingGlossaryEntryDto,
   type ReadingPassageDto,
+  type ReadingRandomPackDto,
+  type ReadingTierDto,
 } from "@/lib/types";
+
+const READING_SEEN_KEY = "dvocab_reading_seen_v1";
+const RANDOM_BATCH_SIZES = [3, 6, 9] as const;
+type ReadingTab = "random_bank" | "curated";
+
+function loadReadingSeenMap(): Record<string, string[]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(READING_SEEN_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveReadingSeenMap(map: Record<string, string[]>) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(READING_SEEN_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface Props {
   activeLanguage: LanguageCode | "all";
@@ -100,7 +130,23 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
   const [selectedLang, setSelectedLang] = useState<LanguageCode>(
     activeLanguage === "all" ? "en" : activeLanguage
   );
-  const [selectedLevel, setSelectedLevel] = useState<string>("A1");
+  const [readingTab, setReadingTab] = useState<ReadingTab>("random_bank");
+
+  // Dynamic 300+/tier Random Bank state
+  const [tiers, setTiers] = useState<ReadingTierDto[]>([]);
+  const [loadingTiers, setLoadingTiers] = useState(true);
+  const [selectedRandomTier, setSelectedRandomTier] = useState<string>("");
+  const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [batchSize, setBatchSize] = useState<number>(6);
+  const [randomPack, setRandomPack] = useState<ReadingRandomPackDto | null>(null);
+  const [loadingPack, setLoadingPack] = useState(false);
+  const [seenMap, setSeenMap] = useState<Record<string, string[]>>({});
+  const packSeqRef = useRef(0);
+
+  // Curated 30/lang mode state
+  const [selectedLevel, setSelectedLevel] = useState<string>(
+    activeLanguage === "zh" ? "HSK 1" : activeLanguage === "ko" ? "TOPIK 1" : "A1"
+  );
   const [selectedPassageId, setSelectedPassageId] = useState<string | null>(null);
   const [topicQuery, setTopicQuery] = useState("");
   const [selectedGlossary, setSelectedGlossary] = useState<ReadingGlossaryEntryDto | null>(null);
@@ -123,6 +169,10 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setSeenMap(loadReadingSeenMap());
+  }, []);
+
+  useEffect(() => {
     if (activeLanguage !== "all") {
       setSelectedLang(activeLanguage);
       const langMeta = LANGUAGES.find((l) => l.code === activeLanguage);
@@ -140,9 +190,95 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
       .finally(() => setLoading(false));
   }, []);
 
+  const fetchRandomReadingPack = useCallback(
+    async (
+      targetLang: LanguageCode,
+      targetLevel: string,
+      size: number,
+      topic: string,
+      currentSeen: Record<string, string[]>
+    ) => {
+      if (!targetLevel) return;
+      const seq = ++packSeqRef.current;
+      setLoadingPack(true);
+      try {
+        const key = `${targetLang}:${targetLevel}`;
+        const excludeIds = currentSeen[key] || [];
+        const pack = await api.getRandomReadingPack({
+          language: targetLang,
+          level: targetLevel,
+          count: size,
+          topic,
+          excludeIds,
+        });
+        if (seq !== packSeqRef.current) return;
+        setRandomPack(pack);
+        setSelectedPassageId(pack.passages[0]?.id ?? null);
+
+        const nextIds = Array.from(
+          new Set([...excludeIds, ...pack.passages.map((p) => p.id)])
+        );
+        const trimmedIds =
+          nextIds.length >= Math.max(pack.totalPoolCount - size, size)
+            ? pack.passages.map((p) => p.id)
+            : nextIds;
+        const updatedMap = { ...currentSeen, [key]: trimmedIds };
+        setSeenMap(updatedMap);
+        saveReadingSeenMap(updatedMap);
+      } catch {
+        // fallback cleanly
+      } finally {
+        if (seq === packSeqRef.current) setLoadingPack(false);
+      }
+    },
+    []
+  );
+
+  // Load 300+/tier bank whenever selected language changes
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingTiers(true);
+    setSelectedTopic("all");
+    api
+      .getReadingTiers(selectedLang)
+      .then((list) => {
+        if (cancelled) return;
+        setTiers(list);
+        const firstLevel = list[0]?.levelTag || "";
+        setSelectedRandomTier(firstLevel);
+        if (firstLevel) {
+          void fetchRandomReadingPack(selectedLang, firstLevel, batchSize, "all", loadReadingSeenMap());
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTiers([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTiers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLang]);
+
   const langConfig = useMemo(
     () => LANGUAGES.find((l) => l.code === selectedLang) || LANGUAGES[0],
     [selectedLang]
+  );
+
+  const activeTierObj = useMemo(
+    () => tiers.find((t) => t.levelTag === selectedRandomTier) || tiers[0] || null,
+    [tiers, selectedRandomTier]
+  );
+
+  const totalRandomPoolPassages = useMemo(
+    () => tiers.reduce((s, t) => s + t.totalReadingPoolCount, 0),
+    [tiers]
+  );
+  const totalRandomPoolQuestions = useMemo(
+    () => tiers.reduce((s, t) => s + t.totalQuestionsPoolCount, 0),
+    [tiers]
   );
 
   const langPassages = useMemo(
@@ -150,7 +286,7 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     [allPassages, selectedLang]
   );
 
-  const levelPassages = useMemo(() => {
+  const curatedLevelPassages = useMemo(() => {
     const q = topicQuery.trim().toLowerCase();
     if (q) {
       return langPassages.filter(
@@ -163,13 +299,20 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     return langPassages.filter((p) => p.levelTag === selectedLevel);
   }, [langPassages, selectedLevel, topicQuery]);
 
+  const levelPassages = useMemo(() => {
+    if (readingTab === "random_bank") {
+      return randomPack?.passages || [];
+    }
+    return curatedLevelPassages;
+  }, [readingTab, randomPack, curatedLevelPassages]);
+
   const selected = useMemo(() => {
     if (selectedPassageId) {
       const exact = levelPassages.find((p) => p.id === selectedPassageId);
       if (exact) return exact;
     }
-    return levelPassages[0] || langPassages[0] || null;
-  }, [levelPassages, langPassages, selectedPassageId]);
+    return levelPassages[0] || (readingTab === "curated" ? langPassages[0] : null) || null;
+  }, [levelPassages, langPassages, selectedPassageId, readingTab]);
 
   // Reset quiz & timer whenever the active passage changes
   useEffect(() => {
@@ -228,11 +371,62 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
     setSelectedPassageId(null);
   }
 
+  function handleSelectRandomTier(levelTag: string) {
+    stopAudio();
+    setSelectedRandomTier(levelTag);
+    setSelectedTopic("all");
+    void fetchRandomReadingPack(selectedLang, levelTag, batchSize, "all", seenMap);
+  }
+
+  function handleSelectTopic(topic: string) {
+    stopAudio();
+    setSelectedTopic(topic);
+    if (selectedRandomTier) {
+      void fetchRandomReadingPack(selectedLang, selectedRandomTier, batchSize, topic, seenMap);
+    }
+  }
+
+  function handleChangeBatchSize(sz: number) {
+    stopAudio();
+    setBatchSize(sz);
+    if (selectedRandomTier) {
+      void fetchRandomReadingPack(selectedLang, selectedRandomTier, sz, selectedTopic, seenMap);
+    }
+  }
+
+  function handleRollNewRandomBatch() {
+    stopAudio();
+    if (!selectedRandomTier) return;
+    void fetchRandomReadingPack(selectedLang, selectedRandomTier, batchSize, selectedTopic, seenMap);
+  }
+
+  function handleResetSeenForTier() {
+    if (!selectedRandomTier) return;
+    const key = `${selectedLang}:${selectedRandomTier}`;
+    const next = { ...seenMap, [key]: [] };
+    setSeenMap(next);
+    saveReadingSeenMap(next);
+    void fetchRandomReadingPack(selectedLang, selectedRandomTier, batchSize, selectedTopic, next);
+  }
+
+  function handlePickRandomCurated() {
+    if (curatedLevelPassages.length === 0) return;
+    const others = curatedLevelPassages.filter((p) => p.id !== selected?.id);
+    const pool = others.length > 0 ? others : curatedLevelPassages;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setSelectedPassageId(pick.id);
+  }
+
   function goToNextLesson() {
     if (!selected) return;
     const curIdx = levelPassages.findIndex((p) => p.id === selected.id);
     if (curIdx >= 0 && curIdx < levelPassages.length - 1) {
       setSelectedPassageId(levelPassages[curIdx + 1].id);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (readingTab === "random_bank") {
+      handleRollNewRandomBatch();
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -333,11 +527,16 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
 
   const hasNextLesson = useMemo(() => {
     if (!selected) return false;
+    if (readingTab === "random_bank") return true;
     const curIdx = levelPassages.findIndex((p) => p.id === selected.id);
     if (curIdx >= 0 && curIdx < levelPassages.length - 1) return true;
     const lvIdx = langConfig.levels.findIndex((lv) => lv.tag === selectedLevel);
     return lvIdx >= 0 && lvIdx < langConfig.levels.length - 1;
-  }, [selected, levelPassages, langConfig.levels, selectedLevel]);
+  }, [selected, levelPassages, langConfig.levels, selectedLevel, readingTab]);
+
+  const seenCountInTier = selectedRandomTier
+    ? (seenMap[`${selectedLang}:${selectedRandomTier}`] || []).length
+    : 0;
 
   if (loading) {
     return (
@@ -360,11 +559,81 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
       <div>
         <h1 className="text-2xl font-bold text-[#7aa2f7] flex items-center gap-2.5">
           <BookOpen className="w-6 h-6" />
-          Đọc hiểu Thực tế theo Ngôn ngữ &amp; Cấp bậc
+          Đọc hiểu Ngẫu nhiên theo Hạng · {langConfig.name}
         </h1>
         <p className="text-sm text-zinc-400 mt-1">
-          {allPassages.length} bài đọc thực tế (3 bài / cấp bậc · Tin nhắn, Email, Thông báo, Blog, Bản tin, Tiểu luận) cho 4 ngôn ngữ. Chọn ngôn ngữ, chọn cấp bậc rồi chọn bài học bạn muốn luyện.
+          Kho{" "}
+          <strong className="text-zinc-200">
+            {totalRandomPoolPassages > 0
+              ? `${totalRandomPoolPassages.toLocaleString("vi-VN")} bài đọc (${totalRandomPoolQuestions.toLocaleString("vi-VN")} câu hỏi)`
+              : "hàng nghìn bài đọc"}
+          </strong>{" "}
+          (mỗi hạng ≥ 300 bài đọc · ≥ 1.200 câu hỏi) &amp;{" "}
+          <strong className="text-zinc-200">{langPassages.length} bài biên soạn chuyên sâu</strong> — tự động trộn đề ngẫu nhiên không lặp lại mỗi lần học.
         </p>
+      </div>
+
+      {/* ==================== MODE SWITCHER: RANDOM BANK (300+/TIER) vs CURATED ==================== */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setReadingTab("random_bank");
+            setSelectedPassageId(randomPack?.passages[0]?.id ?? null);
+          }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+            readingTab === "random_bank"
+              ? "bg-[#243451] border-[#5b8def] shadow-md"
+              : "bg-[#1e1f24] border-[#2c2e36] hover:border-zinc-500"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#3b66f5]/20 border border-[#4c75c5]/40 flex items-center justify-center text-[#8ab4f8] shrink-0">
+              <Shuffle className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-sm font-bold text-white">
+                Đọc hiểu Ngẫu nhiên theo Hạng
+              </div>
+              <div className="text-xs text-zinc-400 mt-0.5">
+                {tiers.length} hạng · mỗi hạng 310 – 650+ bài (1.240+ câu hỏi) · tự random mỗi lượt
+              </div>
+            </div>
+          </div>
+          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">
+            Mặc định
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setReadingTab("curated");
+            setSelectedPassageId(null);
+          }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+            readingTab === "curated"
+              ? "bg-[#243451] border-[#5b8def] shadow-md"
+              : "bg-[#1e1f24] border-[#2c2e36] hover:border-zinc-500"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <Library className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-sm font-bold text-white">
+                Bài đọc Biên soạn Chuyên sâu
+              </div>
+              <div className="text-xs text-zinc-400 mt-0.5">
+                {langPassages.length} bài thực tế (Email, Tin nhắn, Báo chí, Tiểu luận) đủ 6 cấp bậc
+              </div>
+            </div>
+          </div>
+          <span className="px-2 py-0.5 rounded-md bg-[#3b66f5]/20 text-[#8ab4f8] text-[10px] font-bold shrink-0">
+            {langPassages.length} bài
+          </span>
+        </button>
       </div>
 
       {/* ==================== STEP 1: LANGUAGE SELECTOR (hidden when workspace language is focused) ==================== */}
@@ -406,133 +675,329 @@ export default function ReadingCenter({ activeLanguage, onStreakUpdated }: Props
         </section>
       )}
 
-      {/* ==================== STEP 2: 6-LEVEL TIER SELECTOR ==================== */}
-      <section className="space-y-2.5">
-        <div className="flex items-center gap-2">
-          <span className="w-[3px] h-4 rounded-full bg-amber-400" />
-          <h2 className="text-sm font-bold text-white">
-            {activeLanguage === "all" ? "Bước 2 · " : ""}Chọn cấp bậc ({langConfig.name} · {langPassages.length} bài đọc)
-          </h2>
-        </div>
+      {/* ==================== TAB 1: RANDOM READING BANK (300+ PASSAGES / TIER) ==================== */}
+      {readingTab === "random_bank" && (
+        <div className="space-y-4">
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+              <h2 className="text-sm font-bold text-white">
+                Chọn hạng đọc hiểu ({langConfig.name} · {tiers.length} hạng lớn, mỗi hạng ≥ 300 bài)
+              </h2>
+            </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {langConfig.levels.map((lv) => {
-            const list = langPassages.filter((p) => p.levelTag === lv.tag);
-            const active = !topicQuery.trim() && selectedLevel === lv.tag;
-            const doneCount = list.filter((p) => completedIds[p.id] != null).length;
-
-            return (
-              <button
-                key={lv.tag}
-                type="button"
-                onClick={() => switchLevel(lv.tag)}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                  active
-                    ? "bg-[#243451] border-[#4b6cb7]"
-                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className={`text-sm font-extrabold ${active ? "text-[#8ab4f8]" : "text-white"}`}>
-                    {lv.tag}
-                  </span>
-                  {doneCount > 0 ? (
-                    <span className="text-[10px] font-bold text-emerald-400">
-                      ✓ {doneCount}/{list.length}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-zinc-400">
-                      {list.length} bài
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] font-semibold text-zinc-300 truncate">
-                  {lv.label}
-                </div>
-                <div className="text-[10px] text-zinc-400 truncate">
-                  {list[0]?.topic || "Đọc hiểu thực tế"}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ==================== STEP 3: LESSON PICKER (3 REAL-WORLD LESSONS PER LEVEL) ==================== */}
-      <section className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-[3px] h-4 rounded-full bg-amber-400" />
-            <h2 className="text-sm font-bold text-white">
-              {topicQuery.trim()
-                ? `Kết quả tìm kiếm (${levelPassages.length} bài · ${langConfig.name})`
-                : `Bước 3 · Chọn bài đọc ${langConfig.name} ${selectedLevel} (${levelPassages.length} bài thực tế)`}
-            </h2>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={topicQuery}
-              onChange={(e) => {
-                setTopicQuery(e.target.value);
-                setSelectedPassageId(null);
-              }}
-              placeholder={`Tìm trong ${langPassages.length} bài ${langConfig.name}...`}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#1c1d22] border border-[#2e3038] focus:border-[#5b8def] text-xs text-zinc-100 outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {levelPassages.map((p, idx) => {
-            const isSel = selected?.id === p.id;
-            const score = completedIds[p.id];
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setSelectedPassageId(p.id)}
-                className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                  isSel
-                    ? "bg-[#243451] border-[#4b6cb7]"
-                    : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
-                }`}
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
-                        isSel
-                          ? "bg-[#3b66f5] text-white"
-                          : "bg-[#272931] text-[#8ab4f8]"
+            {loadingTiers ? (
+              <div className="p-6 rounded-xl bg-[#1e1f24] border border-[#2c2e36] text-xs text-zinc-400 text-center">
+                Đang nạp kho đọc hiểu {langConfig.name}...
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+                {tiers.map((t) => {
+                  const active = t.levelTag === selectedRandomTier;
+                  const seenCnt = (seenMap[`${selectedLang}:${t.levelTag}`] || []).length;
+                  return (
+                    <button
+                      key={t.levelTag}
+                      type="button"
+                      onClick={() => handleSelectRandomTier(t.levelTag)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer space-y-1 ${
+                        active
+                          ? "bg-[#243451] border-[#5b8def] shadow"
+                          : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
                       }`}
                     >
-                      Bài {idx + 1} · {p.levelTag}
-                    </span>
-                    {score != null ? (
-                      <span className="text-[11px] font-bold text-emerald-400">
-                        ✓ {score}%
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-zinc-400">
-                        ~{p.estimatedMinutes} phút · +{p.xpReward} XP
-                      </span>
-                    )}
-                  </div>
-                  <div className={`text-sm font-bold leading-snug line-clamp-2 ${isSel ? "text-white" : "text-zinc-100"}`}>
-                    {p.title}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-[#2c2e36]/60">
-                  <span className="truncate">{p.topic}</span>
-                  <span className="shrink-0 ml-2">{p.questions.length} câu</span>
-                </div>
-              </button>
-            );
-          })}
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={`text-xs font-extrabold truncate ${active ? "text-[#93b8fa]" : "text-white"}`}>
+                          {t.levelTag}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-300 shrink-0">
+                          {t.totalReadingPoolCount.toLocaleString("vi-VN")} bài
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-zinc-400 truncate">
+                        {seenCnt > 0
+                          ? `Đã rút ${Math.min(seenCnt, t.totalReadingPoolCount)}/${t.totalReadingPoolCount} · ${t.totalQuestionsPoolCount.toLocaleString("vi-VN")} câu`
+                          : `${t.totalQuestionsPoolCount.toLocaleString("vi-VN")} câu hỏi đọc hiểu`}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Random Controls Bar */}
+          <div className="p-4 rounded-2xl bg-[#1e1f24] border border-[#2c2e36] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-1 bg-[#14161c] border border-[#2b2e3a] p-1 rounded-xl text-xs">
+                <span className="px-2 text-[11px] text-zinc-400 font-semibold">Số bài:</span>
+                {RANDOM_BATCH_SIZES.map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => handleChangeBatchSize(sz)}
+                    className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
+                      batchSize === sz
+                        ? "bg-[#3b66f5] text-white"
+                        : "text-zinc-300 hover:text-white"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+
+              {activeTierObj && activeTierObj.topics.length > 1 && (
+                <select
+                  value={selectedTopic}
+                  onChange={(e) => handleSelectTopic(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-[#14161c] border border-[#2b2e3a] text-xs font-semibold text-zinc-200 outline-none focus:border-[#5b8def] cursor-pointer"
+                >
+                  <option value="all">
+                    Tất cả chủ đề ({activeTierObj.totalReadingPoolCount.toLocaleString("vi-VN")} bài)
+                  </option>
+                  {activeTierObj.topics.map((tp) => (
+                    <option key={tp} value={tp}>
+                      Chủ đề: {tp}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {randomPack && (
+                <span className="text-[11px] text-zinc-400">
+                  Kho lọc:{" "}
+                  <strong className="text-zinc-200">
+                    {randomPack.totalPoolCount.toLocaleString("vi-VN")} bài ({randomPack.totalQuestionsPoolCount.toLocaleString("vi-VN")} câu)
+                  </strong>{" "}
+                  · Mã đợt #{randomPack.seed}
+                  {seenCountInTier > 0 && (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        onClick={handleResetSeenForTier}
+                        className="text-[#8ab4f8] hover:underline cursor-pointer"
+                      >
+                        Đặt lại ({seenCountInTier} bài đã rút)
+                      </button>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={loadingPack || !selectedRandomTier}
+              onClick={handleRollNewRandomBatch}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#3b66f5] hover:bg-[#4c75ff] disabled:opacity-50 text-white text-xs font-bold shadow cursor-pointer"
+            >
+              <Shuffle className={`w-3.5 h-3.5 ${loadingPack ? "animate-spin" : ""}`} />
+              {loadingPack ? "Đang rút đề..." : `Rút ${batchSize} bài đọc ngẫu nhiên mới`}
+            </button>
+          </div>
+
+          {/* Randomly Drawn Passage Cards */}
+          {loadingPack ? (
+            <div className="p-8 rounded-2xl bg-[#1e1f24] border border-[#2c2e36] text-center space-y-2">
+              <RefreshCw className="w-5 h-5 text-[#8ab4f8] animate-spin mx-auto" />
+              <div className="text-xs text-zinc-400">
+                Đang rút ngẫu nhiên {batchSize} bài đọc hiểu hạng {selectedRandomTier}...
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {levelPassages.map((p, idx) => {
+                const isSel = selected?.id === p.id;
+                const score = completedIds[p.id];
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedPassageId(p.id)}
+                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      isSel
+                        ? "bg-[#243451] border-[#5b8def]"
+                        : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                            isSel
+                              ? "bg-[#3b66f5] text-white"
+                              : "bg-[#272931] text-[#8ab4f8]"
+                          }`}
+                        >
+                          Bài {idx + 1} · {p.levelTag}
+                        </span>
+                        {score != null ? (
+                          <span className="text-[11px] font-bold text-emerald-400">
+                            ✓ {score}%
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-zinc-400">
+                            ~{p.estimatedMinutes} phút · +{p.xpReward} XP
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-sm font-bold leading-snug line-clamp-2 ${isSel ? "text-white" : "text-zinc-100"}`}>
+                        {p.title}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-[#2c2e36]/60">
+                      <span className="truncate">{p.topic}</span>
+                      <span className="shrink-0 ml-2">{p.questions.length} câu</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
-      </section>
+      )}
+
+      {/* ==================== TAB 2: CURATED 6-LEVEL TIER SELECTOR ==================== */}
+      {readingTab === "curated" && (
+        <>
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+              <h2 className="text-sm font-bold text-white">
+                {activeLanguage === "all" ? "Bước 2 · " : ""}Chọn cấp bậc ({langConfig.name} · {langPassages.length} bài biên soạn)
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {langConfig.levels.map((lv) => {
+                const list = langPassages.filter((p) => p.levelTag === lv.tag);
+                const active = !topicQuery.trim() && selectedLevel === lv.tag;
+                const doneCount = list.filter((p) => completedIds[p.id] != null).length;
+
+                return (
+                  <button
+                    key={lv.tag}
+                    type="button"
+                    onClick={() => switchLevel(lv.tag)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      active
+                        ? "bg-[#243451] border-[#4b6cb7]"
+                        : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={`text-sm font-extrabold ${active ? "text-[#8ab4f8]" : "text-white"}`}>
+                        {lv.tag}
+                      </span>
+                      {doneCount > 0 ? (
+                        <span className="text-[10px] font-bold text-emerald-400">
+                          ✓ {doneCount}/{list.length}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-zinc-400">
+                          {list.length} bài
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-semibold text-zinc-300 truncate">
+                      {lv.label}
+                    </div>
+                    <div className="text-[10px] text-zinc-400 truncate">
+                      {list[0]?.topic || "Đọc hiểu thực tế"}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-[3px] h-4 rounded-full bg-amber-400" />
+                <h2 className="text-sm font-bold text-white">
+                  {topicQuery.trim()
+                    ? `Kết quả tìm kiếm (${levelPassages.length} bài · ${langConfig.name})`
+                    : `Chọn bài đọc ${langConfig.name} ${selectedLevel} (${levelPassages.length} bài thực tế)`}
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={topicQuery}
+                    onChange={(e) => {
+                      setTopicQuery(e.target.value);
+                      setSelectedPassageId(null);
+                    }}
+                    placeholder={`Tìm trong ${langPassages.length} bài ${langConfig.name}...`}
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#1c1d22] border border-[#2e3038] focus:border-[#5b8def] text-xs text-zinc-100 outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePickRandomCurated}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3b66f5] hover:bg-[#4c75ff] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <Shuffle className="w-3.5 h-3.5" /> Chọn ngẫu nhiên
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {levelPassages.map((p, idx) => {
+                const isSel = selected?.id === p.id;
+                const score = completedIds[p.id];
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedPassageId(p.id)}
+                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      isSel
+                        ? "bg-[#243451] border-[#4b6cb7]"
+                        : "bg-[#1e1f24] border-[#2c2e36] hover:border-[#4b6cb7]"
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                            isSel
+                              ? "bg-[#3b66f5] text-white"
+                              : "bg-[#272931] text-[#8ab4f8]"
+                          }`}
+                        >
+                          Bài {idx + 1} · {p.levelTag}
+                        </span>
+                        {score != null ? (
+                          <span className="text-[11px] font-bold text-emerald-400">
+                            ✓ {score}%
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-zinc-400">
+                            ~{p.estimatedMinutes} phút · +{p.xpReward} XP
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-sm font-bold leading-snug line-clamp-2 ${isSel ? "text-white" : "text-zinc-100"}`}>
+                        {p.title}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-[#2c2e36]/60">
+                      <span className="truncate">{p.topic}</span>
+                      <span className="shrink-0 ml-2">{p.questions.length} câu</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
 
       {/* ==================== STEP 3: INTERACTIVE READING STUDIO ==================== */}
       {selected ? (

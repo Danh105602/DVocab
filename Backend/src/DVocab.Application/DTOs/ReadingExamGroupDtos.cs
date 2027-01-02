@@ -42,6 +42,23 @@ public record SubmitReadingResponse(
     int XpAwarded,
     StreakSummaryDto Streak);
 
+public record ReadingTierDto(
+    string LevelTag,
+    string Title,
+    string Category,
+    int CuratedPassagesCount,
+    int TotalReadingPoolCount,
+    int TotalQuestionsPoolCount,
+    List<string> Topics);
+
+public record ReadingRandomPackDto(
+    string LanguageCode,
+    string LevelTag,
+    int TotalPoolCount,
+    int TotalQuestionsPoolCount,
+    int Seed,
+    List<ReadingPassageDto> Passages);
+
 public record ExamSummaryDto(
     Guid Id,
     string LanguageCode,
